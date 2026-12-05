@@ -3,7 +3,8 @@
 // there, so tests only use answers the browser makes on its own (lib/local.js).
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 4173
+// not 4173: a `vite preview` you started by hand would be reused and test an old build
+const PORT = 4179
 
 export default defineConfig({
   testDir: './specs',
@@ -25,6 +26,6 @@ export default defineConfig({
     command: `(test -d ../Frontend/node_modules || npm --prefix ../Frontend install --no-audit --no-fund --no-save --no-package-lock) && npm --prefix ../Frontend run build && npm --prefix ../Frontend run preview -- --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: `http://127.0.0.1:${PORT}`,
     timeout: 180_000,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false, // always test a fresh build of the current code
   },
 })
