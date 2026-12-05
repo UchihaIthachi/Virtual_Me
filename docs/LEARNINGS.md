@@ -2,6 +2,33 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Avatar plan, Phase 0 + 1: baseline and natural reactions)
+
+- Plan: [AVATAR-PLAN.md](AVATAR-PLAN.md). Results and limits: [avatar/baseline/README.md](avatar/baseline/README.md).
+- **The "silly dance" was a mapping problem.** The `happy` clip (a full-body celebration) played for any answer with "merged", "shipped", "first"…, for hobby questions and for every laugh/proud beat from the agent. Errors played `loser`.
+- **One doorway:** `lib/avatarEvents.js` `normalise()` turns every message (server, agent, local, button, poke, error) into emotion + size + gesture. Old clip names are translated there and nowhere else: `happy` → smile, `sad` → sad face, `loser` → apologetic + head dip. Unknown values are dropped and noted, never guessed. **Emotion never forces a body clip.**
+- **Sizes:** small 0.6 (default), medium 0.85, big 1.0 of the face's strength (`emotion.js` `set(name, strength)`). Medium adds one small nod; big adds a contained "yes" (hand to chest height) and is limited to once per 3 minutes.
+- **Clips now:** only `jump`, only from its button (and the "tickles" tap). `dance` and `kiss` stay locked.
+- **New small gestures** (`gestures.js`): `nodSmall` (one nod, about 8°), `dip` (apology), `tilt` (sympathy), `yes`. Server nods become `nodSmall` with a 5 s cooldown, so it does not nod on every sentence. Gestures can play at reduced size (Avatar applies the gesture, then keeps only `scale` of what it added).
+- **Arm axes for `yes`** (found by screenshots): `RightForeArm.rotation.z` negative bends the forearm forward and up; `RightArm.rotation.z` negative lifts the elbow. `rotation.x` on the forearm (used by wave) swings it out sideways instead.
+- **Servers:** `ask.mjs` `mood()` sends `size` and always `animation: "idle"`; praise in the question ("congratulations", "great work"…) makes it medium. Portfolio `agent.mjs` `animationFor` always returns `idle`. Old cached clients and old server messages still work through the doorway.
+- **Baseline recorder:** `cd tests && LABEL=before npm run baseline` (not part of `npm test`; about 17 minutes). `BASELINE_URL=` records an already running site.
+- **Limits of the cloud recordings:** software graphics at about 2.4 fps and no speech voice (each sentence lasts about 1 s), so smoothness, frame rate and how well small faces read are not proven there.
+- **Found on the way:** the idle clip sways the head a lot (it leaves a face-view crop); all 67 face shapes exist on all four face meshes; fastest head turn on an ordinary answer went from 54–127 °/s to 15–19 °/s.
+- Tests: `unit-avatar-events.spec.js` (17) + `reactions.spec.js` (4): suite **101 passed, 1 skipped** (the button test runs on desktop only).
+
+## 2026-12-05 (Stage 4: face experiment, first findings)
+
+- Full write-up: [research/2026-12-05-stage4-face-lab.md](research/2026-12-05-stage4-face-lab.md).
+- **Licence:** LAM weights are **CC-BY-NC-4.0** (repo `LICENSE_WEIGHT`). OK only while the portfolio stays personal, ad-free and non-commercial. FLAME flavour (`flame2023.pkl`, Open or not) still unknown.
+- **Driving the head in the browser works without Audio2Expression:** `@myned-ai/gsplat-flame-avatar-renderer` 1.4.0 (MIT) reads 52 ARKit weights per frame. `lib/arkitFace.js` builds them from our emotion engine + current viseme + blinks; expressions moved to `lib/expressions.js` (shared with `Avatar.jsx`, which is unchanged otherwise). Mouth test screenshots: PP, aa, O, U all visible on the sample head.
+- **three:** the renderer's `three >= 0.150` claim is wrong (needs `RGBIntegerFormat`, not in 0.153). The face lab uses a second copy, `three-lab` (three 0.173.0), via `vite.face-lab.config.js`, so the site keeps 0.153 + R3F 8.
+- **Canvas gotcha:** in a container without a fixed height the renderer's canvas keeps growing it (each resize makes it taller); give the container a fixed height and the canvas `position: absolute; inset: 0`.
+- Face lab is dev only (`npm run face-lab`); the production build has no splat code (checked `dist/`). The sample head is git-ignored (`npm run face-lab:sample`).
+- **Any face:** the lab takes any LAM head ZIP (file picker or drop). The renderer needs one folder with `skin.glb`, `offset.ply`, `vertex_order.json`, `animation.glb` (+ optional `iris_occlusion.json`) and uses the *last* folder in the ZIP; the Hugging Face demo's `h5_render_data.zip` has no `animation.glb`. So the lab rebuilds a clean ZIP in the browser (JSZip) and borrows the sample's body clips. The renderer only accepts a path ending in `name.zip` (a blob URL fails its check) and loads it with `fetch`, so the lab serves the file from a made-up local path through a small `fetch` wrapper. Tested with an H5-shaped ZIP (loads) and a non-LAM ZIP (clear error).
+- FPS in the cloud test browser (software WebGL) is 5–8: meaningless; measure on real devices.
+- Tests: `unit-arkit.spec.js` (52 keys in 0..1, only real ARKit names, lips only while speaking, expressions + blinks): suite **60/60**.
+
 ## 2026-12-05 (Stage 3, third slice: phone, panel buttons, timing)
 
 - **Phone layout:** with a panel open on a phone in portrait, the panel sat over the avatar's face. Now the camera switches to an `under` view (`Experience.jsx`: aims above the head) so the face sits in the gap between the panel and the captions. It goes back to the chosen view when the panel closes. Checked with Pixel 7 screenshots: diagram, chart, Lab, full screen.

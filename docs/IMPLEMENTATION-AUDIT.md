@@ -96,5 +96,7 @@ No restructuring of the working app: each step lands in the current folders.
 ### Stage 3 (Apr–May): Studio MVP  ◕ mostly done 5 Dec 2026: stage panel + history tray + full screen with avatar bubble, modes, Lab FIX outage simulation, point gesture at new panels, Mermaid diagrams, ECharts open-source dashboard built from portfolio data (see LEARNINGS). Phone layout (camera moves the face below the panel), "Explain this" and "Simulate an exchange outage" buttons, and first-panel timing in `agent:eval` added the same day. Still to do: check on a real phone and run the live eval for the timing numbers; Kafka sim later (Stage 5).
 2D stage panel, history tray, mode tabs, picture-in-picture avatar, `point` gesture, display spec v1 (Mermaid, ECharts templates, steps, timeline, stat), FIX order-lifecycle simulation.
 
+### Stage 4 (Jun+, optional): Face experiment  ◔ started 5 Dec 2026: licence checked (LAM weights CC-BY-NC: non-commercial only), browser driving works (face lab: `npm run face-lab`, `lib/arkitFace.js`), three 0.173 as a second copy for the lab only. Still to do: FPS/memory on real devices, a head from your own photo, then decide.
+
 ### Later
 Stage 4 LAM experiment (gated), Stage 5 research/books/memory/owner endpoints, Stage 6 hardening.

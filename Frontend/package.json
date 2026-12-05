@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "face-lab": "vite --config vite.face-lab.config.js",
+    "face-lab:sample": "node scripts/face-lab-sample.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.122.0",
@@ -20,12 +22,15 @@
     "three": "0.153.0"
   },
   "devDependencies": {
+    "@myned-ai/gsplat-flame-avatar-renderer": "1.4.0",
     "@types/react": "^18.0.27",
     "@types/react-dom": "^18.0.10",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.16",
+    "jszip": "3.10.1",
     "postcss": "^8.4.31",
     "tailwindcss": "^3.3.3",
+    "three-lab": "npm:three@0.173.0",
     "vite": "^5.4.21"
   }
 }

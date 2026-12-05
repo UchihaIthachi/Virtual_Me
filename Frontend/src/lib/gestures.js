@@ -92,6 +92,43 @@ export const GESTURES = {
       if (b.LeftForeArm) b.LeftForeArm.rotation.x -= 0.25 * k
     },
   },
+  // one small nod: down about 8 degrees and back (ordinary agreement)
+  nodSmall: {
+    dur: 0.9,
+    apply(b, p) {
+      if (b.Head) b.Head.rotation.x -= 0.14 * env(p)
+    },
+  },
+  // a short head dip: apology, "sorry about that"
+  dip: {
+    dur: 1.6,
+    apply(b, p) {
+      const k = ease(p)
+      if (b.Head) b.Head.rotation.x -= 0.13 * k
+      if (b.Spine2) b.Spine2.rotation.x += 0.03 * k
+    },
+  },
+  // slow sideways head tilt: sympathy
+  tilt: {
+    dur: 2.4,
+    apply(b, p) {
+      if (b.Head) b.Head.rotation.z += 0.11 * env(p)
+    },
+  },
+  // contained "yes": the right hand comes up in front of the chest with one small
+  // beat, then settles. Only for rare big moments (lib/avatarEvents.js rate-limits it).
+  // Axes found by screenshots: RightForeArm -z bends the forearm forward and up;
+  // RightArm -z lifts the elbow a little so the hand reaches chest height.
+  yes: {
+    dur: 1.9,
+    apply(b, p) {
+      const k = ease(p)
+      const pump = Math.sin(Math.PI * Math.min(1, Math.max(0, (p - 0.25) / 0.35))) // one beat
+      if (b.RightArm) b.RightArm.rotation.z -= 0.4 * k
+      if (b.RightForeArm) b.RightForeArm.rotation.z -= (1.15 + 0.15 * pump) * k
+      if (b.Head) b.Head.rotation.x -= 0.07 * pump * k
+    },
+  },
   lean: {
     dur: 2.2,
     apply(b, p) {

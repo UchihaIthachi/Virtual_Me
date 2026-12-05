@@ -1,0 +1,19 @@
+{
+  "label": "after",
+  "recorded": "2026-12-05T13:21:02.220Z",
+  "commit": "unknown",
+  "uncommittedChanges": true,
+  "browser": "chromium desktop",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Safari/537.36",
+  "gpu": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "pixelRatio": 1,
+  "screen": "1280x720",
+  "cache": "cold (fresh browser profile)",
+  "voice": "none (test browser has no speech voices; captions only)",
+  "randomSeed": 20261205,
+  "frames": "8 frames, 450 ms apart, first frame right after the trigger",
+  "assets": {
+    "me.glb": "9429ebba9eca42b35ff024685e23f51a20b853362b482025344d15d9e5031014",
+    "animations.glb": "e83df643dd47950ffab37173e478ac32a9ecaae07684f8f4b6ddac42cf6f9ec0"
+  }
+}

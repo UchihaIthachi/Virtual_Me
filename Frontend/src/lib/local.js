@@ -72,16 +72,16 @@ export const ACTIONS = [
   { id: 'shake', emoji: '🙅', label: 'No', m: { text: 'Nope, not merging that on a Friday.', facialExpression: 'curious', animation: 'idle', gesture: 'shake' } },
   { id: 'think', emoji: '🤔', label: 'Think', m: { text: 'Hmm, let me think about the latency budget.', facialExpression: 'thinking', animation: 'idle', gesture: 'think' } },
   { id: 'shrug', emoji: '🤷', label: 'Shrug', m: { text: 'It works on my machine.', facialExpression: 'embarrassed', animation: 'idle', gesture: 'shrug' } },
-  { id: 'laugh', emoji: '😂', label: 'Laugh', m: { text: 'Ha! Good one.', facialExpression: 'laugh', animation: 'happy', gesture: 'laugh' } },
+  { id: 'laugh', emoji: '😂', label: 'Laugh', m: { text: 'Ha! Good one.', facialExpression: 'laugh', animation: 'idle', size: 'medium', gesture: 'laugh' } },
   { id: 'bow', emoji: '🙇', label: 'Bow', m: { text: 'Thank you for visiting.', facialExpression: 'smile', animation: 'idle', gesture: 'bow' } },
   { id: 'wink', emoji: '😉', label: 'Wink', m: { text: 'Between us: I love a clean commit history.', facialExpression: 'confident', animation: 'idle', wink: true } },
   { id: 'kiss', emoji: '😘', label: 'Kiss', locked: true, m: NOPE_KISS[0] },
   { id: 'jump', emoji: '🦘', label: 'Jump', m: { text: 'Whee!', facialExpression: 'surprised', animation: 'jump' } },
   { id: 'look', emoji: '👀', label: 'Look', m: { text: 'Nice place you have here.', facialExpression: 'curious', animation: 'idle', gesture: 'lookAround' } },
-  { id: 'sad', emoji: '😢', label: 'Sad', m: { text: 'That feeling when the build fails at 99 percent.', facialExpression: 'sad', animation: 'sad' } },
-  { id: 'proud', emoji: '😎', label: 'Proud', m: { text: 'Final certification stage, baby.', facialExpression: 'proud', animation: 'happy', gesture: 'nod' } },
+  { id: 'sad', emoji: '😢', label: 'Sad', m: { text: 'That feeling when the build fails at 99 percent.', facialExpression: 'sad', animation: 'idle', size: 'medium' } },
+  { id: 'proud', emoji: '😎', label: 'Proud', m: { text: 'Final certification stage, baby.', facialExpression: 'proud', animation: 'idle', size: 'medium', gesture: 'nod' } },
 ]
-export const poke = () => pick(POKES)
+export const poke = () => ({ ...pick(POKES), source: 'button' })
 
 const JOKES = [
   "Why did the FIX message break up with the socket? It needed more heartbeat.",
