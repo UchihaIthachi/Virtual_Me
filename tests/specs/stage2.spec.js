@@ -76,3 +76,22 @@ test('a panel sent on its own (server-built timeline) is shown', async ({ page }
   await expect(panel).toBeVisible()
   await expect(panel.getByText('Sep 2026 – Present')).toBeVisible()
 })
+
+test("a panel keeps its own provenance even when the sentence is small talk", async ({ page }) => {
+  await page.route('**/api/ask', (r) =>
+    r.fulfill({
+      status: 200,
+      headers: { 'content-type': 'application/x-ndjson' },
+      body: ndjson([
+        { t: 'say', text: "Here's a quick timeline of his roles.", facialExpression: 'smile', animation: 'idle', provenance: 'explanation', show: { schemaVersion: 1, type: 'timeline', title: 'Career timeline', provenance: 'portfolio_fact', items: [{ when: '2024', what: 'ISA' }, { when: '2026', what: 'CAL' }] } },
+        { t: 'done', agent: true },
+      ]),
+    })
+  )
+  await page.goto('/')
+  const box = page.getByRole('textbox').first()
+  await box.fill('timeline please')
+  await box.press('Enter')
+  const panel = page.getByRole('region', { name: /Career timeline/ })
+  await expect(panel.getByText('From his portfolio')).toBeVisible()
+})

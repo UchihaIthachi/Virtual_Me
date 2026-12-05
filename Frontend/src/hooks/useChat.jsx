@@ -102,7 +102,7 @@ export const ChatProvider = ({ children }) => {
       const onLine = (ev) => {
         // a panel sent on its own (e.g. a career timeline the server built from the portfolio)
         if (ev?.t === 'show' && ev.show && isCurrent(turn)) {
-          setDisplay({ ...ev.show, provenance: ev.provenance || 'portfolio_fact' })
+          setDisplay({ ...ev.show, provenance: ev.show.provenance || ev.provenance || 'portfolio_fact' })
           return
         }
         if (ev?.t === 'say' && ev.text) {
@@ -171,7 +171,8 @@ export const ChatProvider = ({ children }) => {
     }
     setMessage(next)
     // a panel appears with the sentence that talks about it
-    if (next.show) setDisplay({ ...next.show, provenance: next.provenance || 'portfolio_fact' })
+    // the panel's own provenance wins: a chatty sentence can carry a panel of portfolio facts
+    if (next.show) setDisplay({ ...next.show, provenance: next.show.provenance || next.provenance || 'portfolio_fact' })
     // the transcript only gets sentences that were actually spoken: an answer cut
     // off by a new question keeps just its spoken part (one entry per answer)
     if (next.logPart) {
