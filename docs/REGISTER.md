@@ -10,6 +10,7 @@ Status: ✔ checked on the date shown · ❓ to check · ⚠️ action needed. L
 |---|---|---|---|---|---|
 | Netlify (hosting + `/api/ask`) | Site, function | Free plan; if credit-based: 300 credits/month hard limit, production deploy 15, 1 GB bandwidth 20, functions 10 per GB-hour | Request logs | Sites pause until next cycle | ⚠️ Check which plan the account is on (Netlify → Billing) |
 | Portfolio `/api/chat` (harshanalf.netlify.app) | All answers (RAG) | Same Netlify account; 12 req / 10 min per IP, 800/day (in memory) | Questions go to the LLM providers below | Knowledge-pack answers still work | ✔ 5 Dec |
+| Portfolio `/api/agent` | Virtual Me answers as beats (Stage 2) | Same account and providers; 12 req / 10 min per IP, `AGENT_DAILY_CAP` 600/day, 1 active request per visitor (in memory) | Questions go to the providers below | `/api/ask` falls back to `/api/chat`, then to the knowledge pack | ✔ 5 Dec |
 | Groq | LLM (first choice) | Free: ~30 RPM, ~1,000 RPD, 8k TPM per model | Not used for training (per Groq terms) ❓ re-check | Next provider | ✔ in use |
 | Google Gemini API | LLM | Free tier, rate-limited | **Free-tier prompts may be used to improve Google products** (outside EEA/UK/CH): public portfolio content only | Next provider | ❓ key set? |
 | Mistral | LLM | Experiment/free mode | Opt out of data use in the console | Next provider | ❓ key set? |

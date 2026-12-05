@@ -2,6 +2,32 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Stage 2: thinking)
+
+### Where the brain lives
+- **The agent runs on the portfolio site (`/api/agent`), not here.** The LLM keys and the knowledge pack are there; Virtual Me keeps no keys. `/api/ask` calls the agent server-to-server and **falls back to the plain chat stream** if the agent isn't deployed, is busy or fails before its first beat (`VM_AGENT=0` turns it off).
+- Provider list, cooldowns and the streaming client moved to the portfolio's `netlify/shared/llm.mjs`, shared by `/api/chat` and `/api/agent` (chat behaviour unchanged; checked with a mocked provider).
+
+### One model call, not a tool loop (decision)
+- `ask_portfolio` (retrieval) runs on the server for **every** question: it's cheap and deterministic. The model gets the top entries with their ids and writes **beats**, one JSON object per line; `show_display` is just a `show` field in a beat. One LLM call per answer keeps us inside free-tier quotas (Groq 8k TPM) and under 3 s. A real multi-step tool loop comes with web research (Stage 5), where it is needed.
+
+### The contract (portfolio `netlify/shared/beats.mjs`)
+- Beat: `say` (≤ 240 chars, plain text), `emotion` (12 allowed), `gesture` (9 allowed or null), `kind` fact/chat, `sources` (ids that were actually given to the model), optional `show`.
+- **Provenance is enforced by the server:** a `fact` without a valid source is dropped; a `chat` line that reads like a claim about him (dates, numbers, built/worked/joined…) is treated as a fact and needs a source too. Every beat gets `provenance` (`portfolio_fact` / `explanation` / `unknown`).
+- Displays v1 are data only: `steps`, `stat`, `timeline`, `diagram` (names + edges, drawn by the browser), size-limited, tags/links/zero-width chars stripped, at most one per answer.
+- Tolerant parsing: code fences, trailing commas, a single JSON array instead of lines.
+
+### Budget and failure classes (as built)
+- Per-IP 12 / 10 min, `AGENT_DAILY_CAP` (default 600), **one active request per visitor** (second gets 429), 25 s total, 12 s to first token per model, cancelled when the visitor goes away.
+- Recoverable: a model errors, 429s (cooldown) or writes nothing valid → next model. Terminal: deadline, budget, all models failed, no keys → one beat from the knowledge pack (`fallback: true` + reason).
+
+### On screen
+- `components/DisplayCard.jsx`: the panel appears with the sentence that talks about it, shows a provenance badge ("From his portfolio"), has a text alternative for screen readers, closes with × and clears on Stop / a new question. It's the Stage 2 preview of Stage 3's stage panels.
+
+### Tests
+- Portfolio: `npm run test:agent` (node:test, mocked providers): 13/13. `npm run agent:eval` checks the deployed agent with 10 real questions (facts, privacy, off-topic, contract).
+- Virtual Me: `tests/specs/stage2.spec.js` (panel appears with badge, all four panel types, cleared by a new question): suite 30/30.
+
 ## 2026-12-05 (Stage 1, second part)
 
 ### Interrupt by voice (beta, opt-in)

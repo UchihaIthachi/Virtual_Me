@@ -5,6 +5,7 @@ import { ACTIONS, greetingFor, topicsFor, lockedLine, vmBusy } from '../lib/loca
 import { VIRTUAL_ME_READY } from '../lib/persona'
 import { LOOKS } from '../lib/looks'
 import * as Ic from './Icons'
+import { DisplayCard } from './DisplayCard'
 import { track } from '../lib/track'
 import { disableHandsFree, enableHandsFree, handsFreeSupported, setHandsFreeActive } from '../lib/handsfree'
 
@@ -95,7 +96,7 @@ function Bars({ on, color = 'bg-emerald-300' }) {
 
 export const UI = ({ hidden }) => {
   const input = useRef()
-  const { chat, say, loading, message, log, stop, lastActive, look, setLook, glasses, setGlasses, view, setView, persona, setPersona, P } = useChat()
+  const { display, setDisplay, chat, say, loading, message, log, stop, lastActive, look, setLook, glasses, setGlasses, view, setView, persona, setPersona, P } = useChat()
   const TOPICS = topicsFor(persona)
   const [mute, setMute] = useState(isMuted())
   const [panel, setPanel] = useState(null) // 'style' | 'log' | null
@@ -439,6 +440,9 @@ export const UI = ({ hidden }) => {
             </IconBtn>
           </div>
         </div>
+
+        {/* ---------- panel from the agent (hidden while a popover is open) ---------- */}
+        {!panel && <DisplayCard display={display} compact={compact} onClose={() => setDisplay(null)} />}
 
         {/* ---------- popovers (one at a time) ---------- */}
         {panel === 'style' && (

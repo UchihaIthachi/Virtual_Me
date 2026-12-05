@@ -81,6 +81,77 @@ function portfolioRequest(message, history, clientIp, ids, persona, signal) {
   });
 }
 
+function agentRequest(message, history, clientIp, ids, persona, signal) {
+  const headers = { "content-type": "application/json" };
+  if (ids.visitor) headers["x-visitor-id"] = ids.visitor;
+  if (ids.session) headers["x-session-id"] = ids.session;
+  if (process.env.CHAT_PARTNER_TOKEN) {
+    headers["x-chat-partner"] = process.env.CHAT_PARTNER_TOKEN;
+    headers["x-client-ip"] = clientIp;
+  }
+  return fetch(`${RAG_URL}/api/agent`, {
+    method: "POST",
+    signal,
+    headers,
+    body: JSON.stringify({ message, history, voice: persona === "me" ? true : "assistant" }),
+  });
+}
+
+const AGENT_FIELDS = (b) => ({
+  text: String(b.say || "").slice(0, 300),
+  facialExpression: b.emotion || "default",
+  animation: b.animation || "idle",
+  ...(b.gesture ? { gesture: b.gesture } : {}),
+  ...(b.show ? { show: b.show } : {}),
+  provenance: b.provenance,
+  sources: Array.isArray(b.sources) ? b.sources.slice(0, 3) : [],
+});
+
+/**
+ * Stage 2: answers from the portfolio's agent (/api/agent) as validated beats
+ * (say + emotion + gesture + optional panel). Returns null if the agent isn't
+ * available (not deployed yet, busy, error before the first beat), so the
+ * caller can fall back to the plain chat stream.
+ */
+async function streamFromAgent(message, history, clientIp, ids, persona, signal, send) {
+  if (process.env.VM_AGENT === "0") return null;
+  let res;
+  try {
+    res = await agentRequest(message, history, clientIp, ids, persona, signal);
+  } catch {
+    return null;
+  }
+  if (!res.ok || !res.body || !(res.headers.get("content-type") || "").includes("ndjson")) return null;
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let beats = 0;
+  let meta = {};
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      let ev;
+      try {
+        ev = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (ev.t === "sources") send({ t: "sources", v: Array.isArray(ev.v) ? ev.v.slice(0, 6) : [] });
+      else if (ev.t === "beat" && ev.say) {
+        send({ t: "say", ...AGENT_FIELDS(ev) });
+        beats += 1;
+      } else if (ev.t === "done") meta = ev;
+    }
+  }
+  return beats ? { fallback: !!meta.fallback, agent: true } : null;
+}
+
 /**
  * Streams the portfolio's answer sentence by sentence, so the browser can start
  * speaking the first sentence while the rest is still being written.
@@ -106,6 +177,12 @@ function streamAnswer(message, history, clientIp, ids, persona, clientSignal) {
         said += 1;
       };
       try {
+        // Stage 2: the agent first (beats with emotion, gesture, panels, provenance)
+        const viaAgent = await streamFromAgent(message, history, clientIp, ids, persona, ac.signal, send);
+        if (viaAgent) {
+          send({ t: "done", ...viaAgent });
+          return;
+        }
         const res = await portfolioRequest(message, history, clientIp, ids, persona, ac.signal);
         if (!res.ok || !res.body) throw new Error(`portfolio ${res.status}`);
         const reader = res.body.getReader();
