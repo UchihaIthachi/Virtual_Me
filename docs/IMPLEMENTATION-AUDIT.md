@@ -1,0 +1,100 @@
+# Implementation audit: roadmap vs code (5 Dec 2026)
+
+Every component in [ROADMAP.md](ROADMAP.md) mapped to the actual code. Checked by reading the files on 5 Dec 2026 (Virtual Me `9a54473`, plus the portfolio's `netlify/functions/chat.mjs`, which is Virtual Me's brain).
+
+**Status:** `EXISTS` works today · `PARTIAL` some of it exists · `MISSING` not started · `UNVERIFIED` claimed by research, not tested here.
+
+## 1. Brain and server
+
+| Component | Status | Where / evidence | Gap |
+|---|---|---|---|
+| Portfolio RAG (facts about Harshana) | EXISTS | portfolio `chat.mjs` (knowledge pack, per-question retrieval) | — |
+| Answer without any LLM | EXISTS | `chat.mjs` falls back to the knowledge pack (`fallback: no-key / cooldown / limit / models-failed`); Virtual Me `lib/local.js` answers greetings/tricks locally | — |
+| Provider rotation + cooldown | EXISTS | `chat.mjs` `PROVIDERS`, per-provider/model cooldown | Lists **Cerebras** and **GitHub Models**, both gone as free tiers in 2026 → remove |
+| Per-IP + daily limits | PARTIAL | `chat.mjs` 12 req / 10 min per IP, `CHAT_DAILY_CAP` 800; in memory per function instance | Not durable across instances; no per-provider budget; no concurrency cap |
+| Budget manager | MISSING | — | Stage 2 (design in Stage 0) |
+| Proxy `/api/ask` | EXISTS | `Frontend/netlify/functions/ask.mjs`: input ≤ 500 chars, history 8 × 800, 30 s timeout, persona gated by env | — |
+| Streaming to the browser | PARTIAL | Portfolio already streams NDJSON (`sources`, `delta`, `done`); **`ask.mjs` buffers the whole stream** (`res.text()`) and returns one JSON | Pass deltas through → enables sentence-by-sentence speech (Stage 1) |
+| Sources / provenance data | PARTIAL | Portfolio sends `{t:"sources"}`; `ask.mjs` drops it | Forward sources; claim-level provenance is Stage 2 |
+| Mood / gesture choice | EXISTS | `ask.mjs` `mood()` regex on question + answer | Replaced by beats in Stage 2 |
+| Origin check | EXISTS | `ask.mjs` `allowedOrigin()`: this site, its deploy previews, localhost (Dec 2026) | — |
+| Agent loop, tool registry, beats | MISSING | — | Stage 2 |
+| Provider adapter (common interface) | PARTIAL | `chat.mjs` uses OpenAI-compatible calls for all providers | Extract into a module shared by `/api/agent` |
+| Owner mode / endpoints | MISSING | — | Stage 5 |
+| Web research, books, memory | MISSING | — | Stage 5 |
+
+## 2. Voice and conversation (browser)
+
+| Component | Status | Where / evidence | Gap |
+|---|---|---|---|
+| TTS | EXISTS (Web Speech) | `lib/speech.js` `speak()`, male-voice pick, silent fallback | Kokoro/HeadTTS MISSING (Stage 1) |
+| Lip sync | PARTIAL | `speech.js` text → 15 Oculus visemes, re-synced on `onboundary`, ~14.5 chars/s | Exact visemes come with HeadTTS |
+| Mic input | EXISTS (push-to-talk) | `UI.jsx` Web Speech recognition, Listening state | No VAD, no hands-free |
+| Stop / interrupt | PARTIAL | `useChat.stop()` cancels speech + clears queue; Stop button + **Esc** in `UI.jsx` | No barge-in by voice; no turn IDs |
+| One request at a time | PARTIAL | `useChat` `busy` ref blocks a second ask | Client-side only; no `request_id` |
+| Conversation state machine | PARTIAL | Implicit states: `listening` / `loading` / `message` (Speaking) / Ready in `UI.jsx` | Make explicit with turn IDs; drop stale events (Stage 1) |
+| Reply queue | EXISTS | `useChat` queue → `speak().then()` | A late `.then()` after `stop()` can still advance the queue: fix with turn IDs |
+| Captions | EXISTS | `speech.js` `spokenChar()` + `UI.jsx` | — |
+| Echo-cancellation check | MISSING | — | Stage 1 (only needed with hands-free VAD) |
+| Laugh audio | MISSING | `laugh` gesture + expression exist, no sound | Stage 1 |
+
+## 3. Avatar and scene
+
+| Component | Status | Where / evidence | Gap |
+|---|---|---|---|
+| Model + morphs | EXISTS | `public/models/me.glb` (2.9 MB): 15 Oculus visemes + **52 ARKit blendshapes** (LEARNINGS) | The ARKit set also makes the LAM tier-1 mapping easier |
+| Clips | EXISTS | `animations.glb` (1.2 MB): 7 clips | More clips Stage 1 (optional) |
+| Code gestures | EXISTS | `lib/gestures.js`: nod, shake, shrug, think, bow, wave, laugh, lookAround, lean + talk sway | `point` gesture MISSING (needed for panels, Stage 3) |
+| Expressions | EXISTS | `Avatar.jsx` 14 expressions, damped blending, blinks, winks | Emotion engine (blending several) MISSING |
+| Head follows cursor, tap to poke | EXISTS | `Avatar.jsx` `useFrame`, `onClick` | — |
+| Looks, glasses, views | EXISTS | `lib/looks.js` 5 outfits, `Glasses.jsx`, views face/half/full in `useChat` | — |
+| Scene panels | EXISTS (decoration) | `Holo.jsx` candlestick chart + FIX terminal canvas textures, tech badges | Answer-driven 2D stage panels MISSING (Stage 3) |
+| Persona switch | EXISTS | `lib/persona.js`, `VITE_VIRTUAL_ME` | "me" waits for a look-alike |
+| WebGL failure handling | PARTIAL | `ErrorBoundary.jsx` keeps chat usable | No `webglcontextlost` handler |
+| Reduced motion | PARTIAL | `index.css` `prefers-reduced-motion` | Camera/gesture motion not reduced |
+| Capability detection (WebGPU, memory) | EXISTS | `lib/capabilities.js`, logged once per load (Dec 2026) | Used by Stage 1 voice choice |
+| Deps | EXISTS | three 0.153, R3F 8.13, drei 9.75, React 18, Vite 4, leva, `@react-three/xr` | Vite 4 is old; `leva` is used by `Avatar.jsx`/`App.jsx` (debug controls); `@react-three/xr` is **not imported anywhere** → remove in Stage 0 |
+
+## 4. Ops, analytics, tests
+
+| Component | Status | Where / evidence | Gap |
+|---|---|---|---|
+| Hosting | EXISTS | `netlify.toml` (base `Frontend`), models cached 7 days | Netlify credit plan: check (Audit 2) |
+| Keys only on server | EXISTS | Virtual Me has no keys; portfolio env | — |
+| Anonymous analytics | EXISTS | `lib/track.js` → portfolio `/api/track`, Insights "Virtual Me" tab | No timing/latency events (observability) |
+| Status check from portfolio | EXISTS | portfolio `vm-status.mjs` | — |
+| Debug hooks | EXISTS | `?debug` → `window.__vm` | — |
+| Automated tests | PARTIAL | `tests/` Playwright smoke tests (Dec 2026), no CI yet | CI later; agent eval in Stage 2 |
+| Old backend | EXISTS (unused) | `Backend/` Express + Rhubarb + ffmpeg (large binaries) | Remove or move out of the repo; old keys must stay revoked |
+| Dependency / licence register | MISSING | — | Stage 0 |
+
+## 5. Dependency-ordered implementation plan
+
+No restructuring of the working app: each step lands in the current folders.
+
+### Stage 0 (Dec–Jan, 2–3 days)
+1. ✅ `docs/REGISTER.md`: every dependency, model and asset with licence, quota, data use, owner (me.glb from RPM, animations.glb, Kokoro, Silero VAD, LAM, FLAME, providers, Netlify plan).
+2. ✅ Portfolio `chat.mjs`: remove Cerebras + GitHub Models from `PROVIDERS` (separate portfolio commit).
+3. Check the Netlify plan (credit-based?) and set "batch production deploys" as the habit.
+4. ✅ `ask.mjs`: tighten the origin check.
+5. ✅ Playwright smoke tests in `tests/` (outside the Netlify build): 3 tests × desktop + phone, 6/6 passing.
+6. ✅ `lib/capabilities.js`: detect WebGPU, `deviceMemory`, reduced motion, mic, speech; log it once to analytics.
+7. ◐ Baseline in LEARNINGS.md: JS size done (1,339 kB / 391 kB gzip); load time, FPS and RAM on a real laptop and phone still to measure.
+8. Remaining housekeeping (from REGISTER.md): remove `@react-three/xr` and `public/models/rpm.fbx`, keep one lockfile, self-host the fonts, find the source of `animations.glb`.
+
+### Stage 1 (Jan–Feb): Alive
+1. `lib/conversation.js`: explicit state machine (`IDLE → LISTENING → THINKING → SPEAKING → INTERRUPTED`) with turn IDs; `useChat` uses it; stale `speak().then()` ignored.
+2. `ask.mjs`: stream NDJSON deltas + sources through; `useChat` splits into sentences on `[.!?]` + space and queues each sentence.
+3. `lib/voice/`: a `Voice` interface with `WebSpeechVoice` (today's `speech.js`) and `KokoroVoice` (HeadTTS, q8/fp16, WebGPU only, lazy on "Start talking").
+4. Laugh clips (`public/audio/laugh-*.mp3`) played with the laugh gesture + expression.
+5. Emotion engine in `Avatar.jsx` (weighted blend, decay, saccades, breathing).
+6. Silero VAD + echo-cancellation check → hands-free barge-in on desktop; tap/Esc everywhere.
+
+### Stage 2 (Mar): Thinking
+`/api/agent` (new function) with provider adapter + budget manager + tool registry (`ask_portfolio`, `show_display`), beat schema validated server-side, provenance check, failure classes; `ask.mjs` stays as the fallback path; agent eval set in `Frontend/tests/eval/`.
+
+### Stage 3 (Apr–May): Studio MVP
+2D stage panel, history tray, mode tabs, picture-in-picture avatar, `point` gesture, display spec v1 (Mermaid, ECharts templates, steps, timeline, stat), FIX order-lifecycle simulation.
+
+### Later
+Stage 4 LAM experiment (gated), Stage 5 research/books/memory/owner endpoints, Stage 6 hardening.
