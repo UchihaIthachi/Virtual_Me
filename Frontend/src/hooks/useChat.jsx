@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { speak, stopSpeaking, unlockSpeech } from '../lib/speech'
+import { prepare, speak, stopSpeaking, unlockSpeech } from '../lib/voice'
+import { currentTurn, isCurrent, newTurn } from '../lib/conversation'
+import { stopLaugh } from '../lib/laugh'
 import { localAnswer, poke as pokeLine } from '../lib/local'
 import { getIds, track } from '../lib/track'
 import { PERSONAS, VIRTUAL_ME_READY, readPersona, savePersona } from '../lib/persona'
@@ -18,6 +20,7 @@ export const ChatProvider = ({ children }) => {
   const [view, setView] = useState('face') // face | half | full
   const [lastActive, setLastActive] = useState(() => Date.now())
   const busy = useRef(false)
+  const request = useRef(null) // AbortController of the answer being fetched
   const [look, setLookState] = useState(() => {
     try {
       return localStorage.getItem('vm.look') || 'dev'
@@ -43,46 +46,108 @@ export const ChatProvider = ({ children }) => {
     }
   }, [])
 
-  const say = useCallback((m, { record = true } = {}) => {
+  // every queued line belongs to a turn; lines from an older turn are never spoken
+  const say = useCallback((m, { record = true, turn = currentTurn() } = {}) => {
+    if (!isCurrent(turn)) return
     if (record) setLog((l) => [...l, { role: 'assistant', content: m.text }])
-    setQueue((qq) => [...qq, m])
+    prepare(m.text) // natural voice: start synthesizing before its turn to speak
+    setQueue((qq) => [...qq, { ...m, turn }])
+  }, [])
+
+  // Stop everything now: speech, queue, the answer being fetched. Starts a new turn.
+  const stop = useCallback(() => {
+    newTurn()
+    request.current?.abort()
+    request.current = null
+    stopSpeaking()
+    stopLaugh()
+    setQueue([])
+    setMessage(null)
+    setLoading(false)
+    busy.current = false
   }, [])
 
   // how: 'text' (typed) | 'voice' (mic) | 'topic' (suggested question) | 'nudge'
+  // Asking while the avatar talks or thinks interrupts it (barge-in).
   const chat = useCallback(async (text, how = 'text') => {
     const q = String(text || '').trim()
-    if (!q || busy.current) return
+    if (!q) return
+    stop()
+    const turn = currentTurn()
     track('vm_ask', { label: how })
     unlockSpeech() // still inside the click/keypress, so mobile browsers allow audio
     setLastActive(Date.now())
     const local = localAnswer(q, persona)
     if (local) {
       setLog((l) => [...l, { role: 'user', content: q }])
-      say(local)
+      say(local, { turn })
       return
     }
     busy.current = true
     setLoading(true)
     const history = log.slice(-8)
     setLog((l) => [...l, { role: 'user', content: q }])
+    const ac = new AbortController()
+    request.current = ac
+    const spoken = [] // sentences of this answer, logged as ONE assistant message
     try {
       const res = await fetch(API, {
         method: 'POST',
+        signal: ac.signal,
         // ids link this answer to the visit on the portfolio's /insights page
         headers: { 'Content-Type': 'application/json', 'x-visitor-id': getIds().visitor, 'x-session-id': getIds().session },
-        body: JSON.stringify({ message: q, history, persona }),
+        body: JSON.stringify({ message: q, history, persona, stream: true }),
       })
-      const data = await res.json()
-      ;(Array.isArray(data.messages) ? data.messages : []).forEach((m) => say(m))
+      const onLine = (ev) => {
+        if (ev?.t === 'say' && ev.text) {
+          if (isCurrent(turn)) setLoading(false) // first sentence: stop "thinking", start talking
+          spoken.push(ev.text)
+          const { t, ...m } = ev
+          say(m, { record: false, turn })
+        }
+      }
+      if ((res.headers.get('content-type') || '').includes('ndjson') && res.body) {
+        const reader = res.body.getReader()
+        const dec = new TextDecoder()
+        let buf = ''
+        for (;;) {
+          const { value, done } = await reader.read()
+          if (done || !isCurrent(turn)) break
+          buf += dec.decode(value, { stream: true })
+          let nl
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim()
+            buf = buf.slice(nl + 1)
+            if (!line) continue
+            try {
+              onLine(JSON.parse(line))
+            } catch {
+              /* skip a broken line */
+            }
+          }
+        }
+      } else {
+        // older server: one JSON with all messages
+        const data = await res.json()
+        ;(Array.isArray(data.messages) ? data.messages : []).forEach((m) => onLine({ t: 'say', ...m }))
+      }
     } catch (err) {
-      track('vm_error', { label: `ask failed: ${String(err?.message || err).slice(0, 80)}` })
-      say({ text: "Sorry, I can't reach my brain right now. Please try again.", facialExpression: 'sad', animation: 'idle' })
+      if (err?.name !== 'AbortError' && isCurrent(turn)) {
+        track('vm_error', { label: `ask failed: ${String(err?.message || err).slice(0, 80)}` })
+        const sorry = "Sorry, I can't reach my brain right now. Please try again."
+        spoken.push(sorry)
+        say({ text: sorry, facialExpression: 'sad', animation: 'idle' }, { record: false, turn })
+      }
     } finally {
-      setLoading(false)
-      busy.current = false
+      if (spoken.length) setLog((l) => [...l, { role: 'assistant', content: spoken.join(' ') }])
+      if (isCurrent(turn)) {
+        setLoading(false)
+        busy.current = false
+        request.current = null
+      }
       setLastActive(Date.now())
     }
-  }, [log, say, persona])
+  }, [log, say, persona, stop])
 
   // tapping the avatar
   const poke = useCallback(() => {
@@ -92,23 +157,23 @@ export const ChatProvider = ({ children }) => {
     say(pokeLine(), { record: false })
   }, [message, queue.length, say])
 
-  // speak queued replies one by one
+  // speak queued replies one by one; a reply from an old turn (after Stop or a
+  // new question) never advances the new turn's queue
   useEffect(() => {
     if (message || queue.length === 0) return
     const next = queue[0]
+    if (!isCurrent(next.turn)) {
+      setQueue((qq) => qq.filter((m) => isCurrent(m.turn)))
+      return
+    }
     setMessage(next)
     speak(next.text).then(() => {
-      setQueue((qq) => qq.slice(1))
-      setMessage(null)
+      if (!isCurrent(next.turn)) return
+      setQueue((qq) => (qq[0] === next ? qq.slice(1) : qq))
+      setMessage((m) => (m === next ? null : m))
       setLastActive(Date.now())
     })
   }, [queue, message])
-
-  const stop = useCallback(() => {
-    stopSpeaking()
-    setQueue([])
-    setMessage(null)
-  }, [])
 
   return (
     <ChatContext.Provider value={{ chat, say, poke, message, loading, cameraZoomed, setCameraZoomed, log, stop, lastActive, look, setLook, glasses, setGlasses, view, setView, persona, setPersona, P: PERSONAS[persona] }}>

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useChat } from '../hooks/useChat'
-import { canSpeak, isMuted, setMuted, spokenChar, unlockSpeech } from '../lib/speech'
+import { canSpeak, disableNaturalVoice, enableNaturalVoice, isMuted, naturalVoiceSupported, naturalVoiceWanted, setMuted, spokenChar, unlockSpeech, voiceEngine } from '../lib/voice'
 import { ACTIONS, greetingFor, topicsFor, lockedLine, vmBusy } from '../lib/local'
 import { VIRTUAL_ME_READY } from '../lib/persona'
 import { LOOKS } from '../lib/looks'
@@ -111,6 +111,25 @@ export const UI = ({ hidden }) => {
     }
   })
   const [nudge, setNudge] = useState(null)
+  // natural voice (Kokoro on WebGPU): 'off' | 'loading' | 'on' | 'failed'
+  const [natural, setNatural] = useState(() => (voiceEngine() === 'kokoro' ? 'on' : 'off'))
+  const [naturalPct, setNaturalPct] = useState(null)
+  const turnNaturalOn = useCallback(async () => {
+    setNatural('loading')
+    setNaturalPct(null)
+    try {
+      await enableNaturalVoice((p) => setNaturalPct(p == null ? null : Math.round(p * 100)))
+      setNatural('on')
+      track('vm_voice', { label: 'Natural voice on' })
+    } catch (err) {
+      setNatural('failed')
+      track('vm_voice', { label: `Natural voice failed: ${String(err?.message || err).slice(0, 60)}` })
+    }
+  }, [])
+  // turned on in an earlier visit: load it again in the background
+  useEffect(() => {
+    if (naturalVoiceSupported() && naturalVoiceWanted() && voiceEngine() !== 'kokoro') turnNaturalOn()
+  }, [turnNaturalOn])
   const recRef = useRef(null)
   const busy = loading || !!message
   const asked = new Set(log.filter((m) => m.role === 'user').map((m) => m.content))
@@ -119,7 +138,7 @@ export const UI = ({ hidden }) => {
   // how: 'text' | 'voice' | 'topic' | 'nudge' (shown on the portfolio's /insights)
   const send = (text, how = 'text') => {
     const t = (text ?? input.current?.value ?? '').trim()
-    if (!t || busy) return
+    if (!t) return // asking while the avatar talks interrupts it (chat() stops the old turn)
     setNudge(null)
     chat(t, how)
     if (input.current) input.current.value = ''
@@ -151,7 +170,8 @@ export const UI = ({ hidden }) => {
 
   // voice input (Chrome, Edge, Safari)
   const listen = () => {
-    if (!Recognition || busy) return
+    if (!Recognition) return
+    if (busy) stop() // tap the mic while it talks: it stops and listens (barge-in)
     if (listening) {
       recRef.current?.stop()
       return
@@ -427,6 +447,31 @@ export const UI = ({ hidden }) => {
                 <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${glasses ? 'left-[18px]' : 'left-0.5'}`} />
               </span>
             </button>
+            {naturalVoiceSupported() && (
+              <button
+                onClick={() => {
+                  unlockSpeech()
+                  if (natural === 'on') {
+                    stop()
+                    disableNaturalVoice()
+                    setNatural('off')
+                    track('vm_voice', { label: 'Natural voice off' })
+                  } else if (natural !== 'loading') turnNaturalOn()
+                }}
+                className='mt-2 flex w-full items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-left text-sm transition hover:bg-white/10'
+                title='A more natural voice that runs on your graphics card. Downloads about 90 MB once.'
+              >
+                <span className='flex flex-col'>
+                  <span>Natural voice <span className='text-[10px] uppercase tracking-wider text-emerald-300/80'>beta</span></span>
+                  <span className='text-[11px] text-white/50'>
+                    {natural === 'loading' ? `Loading voice${naturalPct != null ? ` ${naturalPct}%` : '…'} (about 90 MB, once)` : natural === 'failed' ? "Couldn't load here; using the browser voice" : 'Runs on your GPU, about 90 MB once'}
+                  </span>
+                </span>
+                <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${natural === 'on' ? 'bg-emerald-400' : natural === 'loading' ? 'bg-amber-400/70' : 'bg-white/20'}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${natural === 'on' ? 'left-[18px]' : 'left-0.5'}`} />
+                </span>
+              </button>
+            )}
             <p className='mb-1.5 mt-4 text-[11px] font-semibold uppercase tracking-widest text-white/50'>Camera</p>
             <div className='grid grid-cols-3 gap-1'>
               {VIEWS.map((v) => (
@@ -574,7 +619,6 @@ export const UI = ({ hidden }) => {
             {Recognition && (
               <button
                 onClick={listen}
-                disabled={busy}
                 aria-label={listening ? 'Stop listening' : 'Speak your question'}
                 title={listening ? 'Stop listening' : 'Speak your question'}
                 className={`relative grid shrink-0 place-items-center rounded-xl transition ${compact ? 'h-10 w-10' : 'h-12 w-12 rounded-2xl'} ${listening ? 'bg-rose-500 text-white' : 'bg-white/[0.06] text-white/80 hover:bg-white/15 hover:text-white'} disabled:opacity-40`}

@@ -2,6 +2,28 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Stage 1, first part)
+
+### Live talk
+- **Streaming:** `/api/ask` with `stream: true` now forwards the portfolio's answer **sentence by sentence** as NDJSON (`sources`, `say`, `done`), so the avatar starts talking on the first sentence instead of waiting for the whole answer. Old clients without `stream` still get the single-JSON reply. Max 4 sentences; the upstream request is cancelled when the visitor leaves (`req.signal`) or after 4 sentences.
+- **Turns:** every question, emote or Stop starts a new turn (`lib/conversation.js`). Queued lines and speech promises from an old turn are ignored, which fixed a real bug: after Stop, the old `speak().then()` used to drop the first line of the *next* answer.
+- **Barge-in (first version):** typing a new question, pressing Enter, tapping the mic or Esc while it talks stops the current answer immediately (old fetch aborted, speech and laugh stopped). Hands-free voice barge-in (Silero VAD + echo-cancellation check) is the second part of Stage 1.
+- **Gesture on the first sentence only:** later sentences don't reset the running gesture any more.
+
+### Natural voice (beta, opt-in)
+- `lib/voice.js` is now the only voice API; it routes to the browser voice (`lib/speech.js`) or Kokoro (`lib/kokoro.js`).
+- Kokoro via HeadTTS 1.4.0 from jsDelivr, model from Hugging Face, **WebGPU only**, `dtypeWebgpu` **q8 then fp16** (never the fp32 default), voice `am_michael`, one session per tab. The worker is started from a blob (`workerModule`) because a module worker can't be loaded cross-origin directly; dictionaries come from the CDN too.
+- Offered only on desktops with `navigator.gpu`; the choice is remembered (`vm.voice`) and reloaded in the background next visit. On any Kokoro error that sentence falls back to the browser voice.
+- The next queued sentence is synthesized while the current one plays (`prepare()`), to avoid gaps.
+- **Not tested on real hardware yet** (the test sandbox has no GPU and no CDN access). To check: load time, first-audio time, lip timing.
+
+### Laughs
+- `lib/laugh.js` plays `public/audio/laugh-N.mp3` with the laugh gesture; files not added yet (need own recording or CC0).
+
+### Tests
+- `tests/specs/stage1.spec.js`: streamed sentences appear in order; asking again interrupts (the old second sentence never shows); the old JSON reply still works. **12/12 passed** (desktop + phone) on 5 Dec 2026.
+- First run on a Mac failed with `vite: command not found`: the test server now installs `Frontend/` dependencies first if `node_modules` is missing.
+
 ## 2026-12-05 (Stage 0)
 
 ### Baseline (measured)

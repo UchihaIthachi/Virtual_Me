@@ -8,7 +8,7 @@ import {
 } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { currentViseme, isSpeaking } from "../lib/speech";
+import { currentViseme, isSpeaking } from "../lib/voice";
 import {
   Suspense,
   useEffect,
