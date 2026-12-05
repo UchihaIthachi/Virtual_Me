@@ -11,6 +11,8 @@
 //   WebGPU fails we stay on the browser voice instead.
 // - One HeadTTS session for the whole tab (releasing sessions can leak VRAM).
 
+import { EXACT_AHEAD_MS, pickBeats, timelineInfo } from './lipsync.js'
+
 const VERSION = '1.4.0'
 const BASE = `https://cdn.jsdelivr.net/npm/@met4citizen/headtts@${VERSION}`
 const VOICE = 'am_michael' // US male voice
@@ -142,7 +144,7 @@ export async function speakKokoro(text) {
       elapsed += d.audio.duration * 1000
     }
     const words = parts.flatMap((m) => m.data.words || [])
-    play = { token: my, text, start: ctx.currentTime + 0.05, timeline, offsets: wordOffsets(text, words), sources, resolve }
+    play = { token: my, text, start: ctx.currentTime + 0.05, timeline, offsets: wordOffsets(text, words), sources, resolve, beats: pickBeats(timeline), beat: 0 }
     sources[sources.length - 1].onended = () => {
       if (play?.token === my) play = null
       resolve()
@@ -202,4 +204,28 @@ export function kokoroSpokenChar() {
     }
   }
   return idx
+}
+
+/** Mouth shape now, the next one and how soon (exact timings). null when silent. */
+export function kokoroVisemeInfo() {
+  if (!play) return null
+  const t = nowMs()
+  if (t < 0) return null
+  return timelineInfo(play.timeline, t + EXACT_AHEAD_MS)
+}
+
+/**
+ * true once, about 120 ms before a word that deserves a small emphasis gesture,
+ * so the gesture peaks as the word starts.
+ */
+export function kokoroBeatDue() {
+  if (!play) return false
+  const t = nowMs()
+  let due = false
+  while (play.beat < play.beats.length && play.beats[play.beat] - 120 <= t) {
+    // a beat we are already late for (slow frame, tab was asleep) is skipped, not replayed
+    if (t - play.beats[play.beat] < 150) due = true
+    play.beat++
+  }
+  return due
 }

@@ -57,6 +57,8 @@ export function createEmotionEngine(expressions, rest = {}, rand = Math.random) 
   }
 
   const browFlash = () => flash({ browInnerUp: 0.35, browOuterUpLeft: 0.25, browOuterUpRight: 0.25 }, 0.32)
+  /** A small brow lift with a stressed word. */
+  const emphasis = () => flash({ browInnerUp: 0.14, browOuterUpLeft: 0.1, browOuterUpRight: 0.1 }, 0.3)
   const halfSmile = () => flash({ mouthSmileLeft: 0.22, mouthSmileRight: 0.22 }, 0.7)
 
   /** Where lib/gaze.js wants the eyes (eye units, -1..1); eased fast, like a saccade. */
@@ -159,6 +161,7 @@ export function createEmotionEngine(expressions, rest = {}, rand = Math.random) 
     value,
     browFlash,
     halfSmile,
+    emphasis,
     lookAtViewer,
     aim,
     blinkDelay,

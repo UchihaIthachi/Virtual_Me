@@ -33,6 +33,8 @@ function visemeAt(text, i) {
 }
 
 let state = { text: "", startedAt: 0, syncChar: 0, syncTime: 0, speaking: false };
+// true once the chosen voice has sent a word event: from then on its timing counts as "words"
+let reportsWords = false;
 
 const position = () => Math.floor(state.syncChar + ((performance.now() - state.syncTime) / 1000) * CHARS_PER_SEC);
 
@@ -50,6 +52,18 @@ export function currentViseme() {
   const pos = Math.floor(state.syncChar + ((now - state.syncTime) / 1000) * CHARS_PER_SEC);
   if (pos >= state.text.length) return null;
   return visemeAt(state.text, pos);
+}
+
+/**
+ * Mouth shape now, the next one and how soon, plus how far to trust it:
+ * "words" once the voice has reported word positions, else "guessed".
+ */
+export function visemeInfo() {
+  if (!state.speaking) return null;
+  const exact = state.syncChar + ((performance.now() - state.syncTime) / 1000) * CHARS_PER_SEC;
+  const pos = Math.floor(exact);
+  if (pos >= state.text.length) return null;
+  return { klass: reportsWords ? "words" : "guessed", now: visemeAt(state.text, pos), next: visemeAt(state.text, pos + 1), toNext: (pos + 1 - exact) / CHARS_PER_SEC };
 }
 
 let muted = false;
@@ -154,6 +168,7 @@ export function speak(text) {
       if (typeof e.charIndex === "number") {
         state.syncChar = e.charIndex;
         state.syncTime = performance.now();
+        reportsWords = true; // this voice reports words: timing is "words", not a pure guess
       }
     };
     u.onend = finish;

@@ -35,6 +35,8 @@ const def = (id, category, priority, owns, extra = {}) => ({
 })
 
 const LIST = [
+  // tiny dip on a stressed word (natural voice only); lowest priority, so it never interrupts a real gesture
+  def('beat', 'reaction', 10, 'head', { cooldownMs: 1400, sources: ['avatar'] }),
   def('nodSmall', 'reaction', 30, 'head', { cooldownMs: 5000 }),
   def('nod', 'gesture', 40, 'head', { fallback: 'nodSmall' }),
   def('shake', 'gesture', 40, 'head'),

@@ -4,7 +4,7 @@
 // Components import from here, never from speech.js or kokoro.js directly.
 
 import * as web from './speech'
-import { kokoroFailed, kokoroReady, kokoroSpeaking, kokoroSpokenChar, kokoroViseme, loadKokoro, prepareKokoro, speakKokoro, stopKokoro, unlockKokoro } from './kokoro'
+import { kokoroFailed, kokoroReady, kokoroSpeaking, kokoroSpokenChar, kokoroViseme, loadKokoro, prepareKokoro, speakKokoro, stopKokoro, unlockKokoro, kokoroBeatDue, kokoroVisemeInfo } from './kokoro'
 
 export const VISEMES = web.VISEMES
 
@@ -101,4 +101,8 @@ export function stopSpeaking() {
 
 export const isSpeaking = () => (kokoroActive ? kokoroSpeaking() : web.isSpeaking())
 export const currentViseme = () => (kokoroActive ? kokoroViseme() : web.currentViseme())
+/** { klass: exact | words | guessed, now, next, toNext } for lib/lipsync.js; null when silent. */
+export const visemeInfo = () => (kokoroActive ? kokoroVisemeInfo() : web.visemeInfo())
+/** true once when a small emphasis gesture is due (only the natural voice has the timings). */
+export const beatDue = () => (kokoroActive ? kokoroBeatDue() : false)
 export const spokenChar = () => (kokoroActive ? kokoroSpokenChar() : web.spokenChar())
