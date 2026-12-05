@@ -507,7 +507,7 @@ The idea is good and fits the "avatar is the interface" principle. **As written 
 | M6 | Remembers | Notes graph + learning loop | 6 |
 | M7 | Live talk | Kokoro voice, barge-in, laughs, emotion engine | 2027 Stage 1 |
 | M8 | Studio | 2D stage panels, template dashboards, FIX outage simulation | 2027 Stage 3: ◕ mostly built 5 Dec 2026 |
-| M9 | Face to face (optional) | Photo-real LAM head, only if Stage 4 passes | 2027 Stage 4 |
+| M9 | Face to face (optional) | Photo-real LAM head, only if Stage 4 passes | 2027 Stage 4: ◔ experiment started 5 Dec 2026 ([findings](research/2026-12-05-stage4-face-lab.md)) |
 
 ## Cost (all free tiers)
 LLMs: Mistral / OpenRouter free / Gemini Flash / Groq / Cloudflare (rotating). Search: Tavily 1k/month + Jina. Voice: HeadTTS in the browser (no server cost). Storage: Netlify Blobs / Supabase free. Hosting: Netlify free. 2027 upgrade: no mandatory paid service; building a LAM head needs a CUDA GPU (free time not guaranteed); live Audio2Expression, a cloned voice or option C would add GPU cost.

@@ -29,7 +29,10 @@ Status: ✔ checked on the date shown · ❓ to check · ⚠️ action needed. L
 | Package | Version | Licence | Note |
 |---|---|---|---|
 | react, react-dom | 18.2 | MIT | |
-| three | 0.153.0 | MIT | LAM renderer reportedly needs ≥ 0.160 (Stage 4 only) |
+| three | 0.153.0 | MIT | Site stays on it (R3F 8 / drei 9) |
+| three-lab (= three 0.173.0, dev only) | 0.173.0 | MIT | Second copy for the Stage 4 face lab; the LAM renderer needs it |
+| @myned-ai/gsplat-flame-avatar-renderer (dev only) | 1.4.0 | MIT | Renders LAM heads, 52 ARKit blendshapes per frame |
+| jszip (dev only) | 3.10.1 | MIT or GPL-3.0 (dual; we use MIT) | Renderer loads the head ZIP |
 | @react-three/fiber | 8.13.3 | MIT | |
 | @react-three/drei | 9.122.0 | MIT | Upgraded Dec 2026 (lodash.pick advisory) |
 | leva | 0.9.x | MIT | Debug controls (`<Leva hidden />`) |
@@ -52,7 +55,8 @@ Status: ✔ checked on the date shown · ❓ to check · ⚠️ action needed. L
 | Kokoro-82M via HeadTTS 1.4.0 | onnx-community (HF) + jsDelivr, loaded on opt-in | Apache-2.0 model, MIT HeadTTS | Yes | ✔ in use (Natural voice, beta), q8 → fp16 |
 | Silero VAD v5 (in `@ricky0123/vad-web` 0.0.31, ISC) + `onnxruntime-web` 1.22.0 (MIT) | jsDelivr, loaded on opt-in | MIT (model) | Yes | ✔ in use (Interrupt by voice, beta) |
 | Planned: laugh clips | To record or CC0 | Must be own recording or CC0 | Yes | Stage 1 |
-| Planned: LAM / FLAME | aigc3d / MPG | Code Apache-2.0; weights licence not stated (reported CC-BY-NC); FLAME 2023 Open CC BY 4.0, other FLAME versions non-commercial | Unclear | Stage 4 gate |
+| LAM / FLAME (Stage 4 experiment) | aigc3d / MPG | Code Apache-2.0; **weights CC-BY-NC-4.0** (checked `LICENSE_WEIGHT`, 5 Dec 2026); uses `flame2023.pkl` (Open CC BY 4.0 or non-commercial: not stated) | Non-commercial only | Stage 4 gate (d): pass only while the site is personal, ad-free, non-commercial |
+| LAM_WebRender sample head `p2-1.zip` | aigc3d | CC-BY-NC (LAM output) | Local testing only | Git-ignored, never deployed |
 | Planned: Chatterbox (only if a cloned voice ever ships) | Resemble AI | MIT (reported) | Yes, with consent + label | Not planned for 2027 |
 
 ## Secrets

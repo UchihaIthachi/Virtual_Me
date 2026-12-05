@@ -197,7 +197,7 @@ export const UI = ({ hidden }) => {
     unlockSpeech()
     stop()
     setNudge(null)
-    setTimeout(() => say(a.locked ? lockedLine(a.id, persona) : a.m, { record: false }), 30)
+    setTimeout(() => say({ ...(a.locked ? lockedLine(a.id, persona) : a.m), source: 'button' }, { record: false }), 30)
   }
 
   // voice input (Chrome, Edge, Safari)

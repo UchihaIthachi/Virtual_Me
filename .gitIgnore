@@ -40,3 +40,6 @@ _vm_review_on.tgz
 # Playwright
 tests/test-results/
 tests/playwright-report/
+
+# Stage 4 face lab: CC-BY-NC sample heads, never commit or deploy
+Frontend/face-lab-assets/

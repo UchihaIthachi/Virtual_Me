@@ -134,7 +134,8 @@ export const Experience = () => {
   const cameraControls = useRef();
   const { view = "face", message, P, stageFull, display, mode } = useChat();
   // step back for big moves so the whole dance / jump is in frame
-  const bigMove = !!message && ["dance", "jump"].includes(message.animation);
+  // the camera pulls back only for the button-only jump (lib/avatarEvents.js)
+  const bigMove = !!message && message.source === "button" && message.animation === "jump";
   // tall phone screens: step back a little so the head isn't cut off
   const aspect = useThree((st) => st.size.width / st.size.height);
   const panelUp = aspect < 0.8 && !stageFull && (!!display || mode === "lab");

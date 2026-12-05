@@ -7,167 +7,23 @@ import * as THREE from 'three'
 import { useChat } from '../hooks/useChat'
 import { VISEMES, currentViseme, isMuted, isSpeaking } from '../lib/voice'
 import { playLaugh } from '../lib/laugh'
+import { createNormaliser } from '../lib/avatarEvents'
 import { GESTURES, talkSway } from '../lib/gestures'
 import { breath, createEmotionEngine } from '../lib/emotion'
+import { MOUTH, REST, facialExpressions } from '../lib/expressions'
 import { LOOKS, SKIN } from '../lib/looks'
 import { useGlasses } from './Glasses'
 
-const facialExpressions = {
-  default: {},
-  thinking: {
-    browInnerUp: 0.45,
-    browDownLeft: 0.2,
-    eyeLookUpLeft: 0.55,
-    eyeLookUpRight: 0.55,
-    eyeSquintLeft: 0.2,
-    mouthPressLeft: 0.45,
-    mouthPressRight: 0.45,
-    mouthLeft: 0.3,
-  },
-  laugh: {
-    jawOpen: 0.18,
-    mouthSmileLeft: 0.75,
-    mouthSmileRight: 0.75,
-    eyeSquintLeft: 0.45,
-    eyeSquintRight: 0.45,
-    cheekSquintLeft: 0.55,
-    cheekSquintRight: 0.55,
-    browInnerUp: 0.15
-  },
-  confident: {
-    mouthSmileLeft: 0.45,
-    mouthSmileRight: 0.28,
-    mouthDimpleLeft: 0.35,
-    eyeSquintLeft: 0.25,
-    eyeSquintRight: 0.25,
-    browDownRight: 0.12,
-  },
-  proud: {
-    mouthSmileLeft: 0.65,
-    mouthSmileRight: 0.65,
-    jawForward: 0.12,
-    browOuterUpLeft: 0.25,
-    browOuterUpRight: 0.25,
-    cheekSquintLeft: 0.35,
-    cheekSquintRight: 0.35,
-  },
-  curious: {
-    browOuterUpLeft: 0.65,
-    browInnerUp: 0.35,
-    eyeWideLeft: 0.3,
-    eyeWideRight: 0.25,
-    mouthLeft: 0.2,
-    mouthPucker: 0.15,
-  },
-  love: {
-    mouthPucker: 0.85,
-    eyeSquintLeft: 0.45,
-    eyeSquintRight: 0.45,
-    browInnerUp: 0.3,
-    cheekSquintLeft: 0.5,
-    cheekSquintRight: 0.5,
-  },
-  embarrassed: {
-    mouthSmileLeft: 0.35,
-    mouthSmileRight: 0.35,
-    mouthPressLeft: 0.4,
-    mouthPressRight: 0.4,
-    eyeLookDownLeft: 0.5,
-    eyeLookDownRight: 0.5,
-    browInnerUp: 0.4,
-    cheekSquintLeft: 0.4,
-  },
-  smile: {
-    mouthSmileLeft: 0.55,
-    mouthSmileRight: 0.55,
-    cheekSquintLeft: 0.3,
-    cheekSquintRight: 0.3,
-    browInnerUp: 0.17,
-    eyeSquintLeft: 0.4,
-    eyeSquintRight: 0.44,
-    noseSneerLeft: 0.1700000727403593,
-    noseSneerRight: 0.14000002836874015,
-    mouthPressLeft: 0.61,
-    mouthPressRight: 0.41000000000000003,
-  },
-  funnyFace: {
-    jawLeft: 0.35,
-    mouthPucker: 0.35,
-    noseSneerLeft: 0.45,
-    mouthLeft: 0.5,
-    eyeLookUpLeft: 0.45,
-    eyeLookUpRight: 0.45,
-    cheekPuff: 0.45,
-    mouthSmileLeft: 0.3,
-    mouthSmileRight: 0.3
-  },
-  sad: {
-    mouthFrownLeft: 0.6,
-    mouthFrownRight: 0.6,
-    mouthShrugLower: 0.4,
-    browInnerUp: 0.5,
-    eyeSquintLeft: 0.3,
-    eyeSquintRight: 0.3,
-    eyeLookDownLeft: 0.35,
-    eyeLookDownRight: 0.35
-  },
-  surprised: {
-    eyeWideLeft: 0.4,
-    eyeWideRight: 0.4,
-    browInnerUp: 0.65,
-    browOuterUpLeft: 0.45,
-    browOuterUpRight: 0.45,
-    jawOpen: 0.16,
-    mouthFunnel: 0.25
-  },
-  angry: {
-    browDownLeft: 1,
-    browDownRight: 1,
-    eyeSquintLeft: 1,
-    eyeSquintRight: 1,
-    jawForward: 1,
-    jawLeft: 1,
-    mouthShrugLower: 1,
-    noseSneerLeft: 1,
-    noseSneerRight: 0.42,
-    eyeLookDownLeft: 0.16,
-    eyeLookDownRight: 0.16,
-    cheekSquintLeft: 1,
-    cheekSquintRight: 1,
-    mouthClose: 0.23,
-    mouthFunnel: 0.63,
-    mouthDimpleRight: 1,
-  },
-  crazy: {
-    browInnerUp: 0.9,
-    jawForward: 1,
-    noseSneerLeft: 0.5700000000000001,
-    noseSneerRight: 0.51,
-    eyeLookDownLeft: 0.39435766259644545,
-    eyeLookUpRight: 0.4039761421719682,
-    eyeLookInLeft: 0.9618479575523053,
-    eyeLookInRight: 0.9618479575523053,
-    jawOpen: 0.9618479575523053,
-    mouthDimpleLeft: 0.9618479575523053,
-    mouthDimpleRight: 0.9618479575523053,
-    mouthStretchLeft: 0.27893590769016857,
-    mouthStretchRight: 0.2885543872656917,
-    mouthSmileLeft: 0.5578718153803371,
-    mouthSmileRight: 0.38473918302092225,
-    tongueOut: 0.9618479575523053,
-  },
-}
 
 
 // Draco decoder served from this site (no third-party CDN at runtime)
 const DRACO = '/draco/'
 
-// a warm resting face between replies
-const REST = { mouthSmileLeft: 0.12, mouthSmileRight: 0.12 }
-// morphs around the mouth that would fight the lip sync
-const MOUTH = /^(mouth|jaw|cheekPuff|tongue)/
 
 let setupMode = false
+// bones a code gesture may touch (used to play a gesture at reduced size)
+const SCALED = ['Head', 'Spine', 'Spine1', 'Spine2', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm']
+const before = SCALED.map(() => new THREE.Euler())
 
 export function Avatar({ model = '/models/me.glb', ...props }) {
   // the persona's model (see lib/persona.js); same rig for every persona
@@ -194,11 +50,16 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   }, [lookId, materials, originals])
   const lookDef = LOOKS.find((x) => x.id === lookId) || LOOKS[0]
   useGlasses(nodes, glasses)
-  const gesture = useRef(null) // { name, start }
+  const gesture = useRef(null) // { name, start, scale }
+  // every message goes through one doorway (lib/avatarEvents.js): old clip names
+  // become an emotion + size there; unknown values are dropped
+  const events = useMemo(() => createNormaliser(), [])
+  const reaction = useRef(null) // the last normalised reaction, for tests and ?debug
+  const strength = useRef(1)
   // ?debug in the URL exposes gestures for tuning from the console
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('debug')) {
-      window.__vm = { GESTURES, nodes, play: (name) => (gesture.current = { name, start: performance.now() }) }
+      window.__vm = { GESTURES, nodes, play: (name) => (gesture.current = { name, start: performance.now() }), reaction: () => reaction.current, notes: events.notes }
     }
   }, [])
   const talk = useRef(0)
@@ -207,22 +68,27 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   useEffect(() => {
     if (!message) {
       setAnimation('idle')
+      strength.current = 1
       setFacialExpression(loading ? 'default' : '')
       return
     }
-    const anim = message.animation && animations.find((a) => a.name === message.animation) ? message.animation : 'idle'
-    setAnimation(anim)
-    setFacialExpression(message.facialExpression || 'default')
+    const ev = events.normalise(message)
+    reaction.current = { ...ev, clipPlaying: ev.clip && animations.find((a) => a.name === ev.clip) ? ev.clip : 'idle' }
+    // a full-body clip only for button easter eggs; emotions never force one
+    setAnimation(reaction.current.clipPlaying)
+    strength.current = ev.strength
+    setFacialExpression(ev.emotion)
+    emo.set(ev.emotion, ev.strength) // same emotion again at a new size
     // streamed answers arrive sentence by sentence: only a sentence WITH a gesture
     // starts a new one, so the first sentence's gesture isn't cut off by the second
-    if (message.gesture && GESTURES[message.gesture]) {
-      gesture.current = { name: message.gesture, start: performance.now() }
-      if (message.gesture === 'laugh') playLaugh({ muted: isMuted() })
+    if (ev.gesture) {
+      gesture.current = { name: ev.gesture, start: performance.now(), scale: ev.gestureScale }
+      if (ev.laughSound) playLaugh({ muted: isMuted() })
     }
     // a new sentence: eyebrows lift a little and the eyes come back to the viewer
     emo.browFlash()
     emo.lookAtViewer()
-    if (message.wink) {
+    if (ev.wink) {
       setWinkLeft(true)
       setTimeout(() => setWinkLeft(false), 450)
     }
@@ -239,6 +105,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   // thinking pose while waiting for the answer
   useEffect(() => {
     if (loading && !message) {
+      strength.current = 1
       setFacialExpression('thinking')
       gesture.current = { name: 'think', start: performance.now() }
     } else if (!message && gesture.current?.name === 'think') {
@@ -271,7 +138,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   const [facialExpression, setFacialExpression] = useState('')
   // blended expressions, micro-expressions and eye movement (lib/emotion.js)
   const emo = useMemo(() => createEmotionEngine(facialExpressions, REST), [])
-  useEffect(() => emo.set(facialExpression), [facialExpression, emo])
+  useEffect(() => emo.set(facialExpression, strength.current), [facialExpression, emo])
   const wasSpeaking = useRef(false)
 
   // every mesh with morph targets, found once (not on every frame)
@@ -321,7 +188,18 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
         let p = secs / def.dur
         if (def.loop && p > 0.5) p = 0.5 // hold the middle while it's needed
         if (p >= 1) gesture.current = null
-        else def.apply(nodes, p, state.clock.elapsedTime)
+        else if (g.scale != null && g.scale !== 1) {
+          // quieter version: apply it, then keep only `scale` of what it added
+          for (let i = 0; i < SCALED.length; i++) if (nodes[SCALED[i]]) before[i].copy(nodes[SCALED[i]].rotation)
+          def.apply(nodes, p, state.clock.elapsedTime)
+          for (let i = 0; i < SCALED.length; i++) {
+            const r = nodes[SCALED[i]]?.rotation
+            if (!r) continue
+            r.x = before[i].x + (r.x - before[i].x) * g.scale
+            r.y = before[i].y + (r.y - before[i].y) * g.scale
+            r.z = before[i].z + (r.z - before[i].z) * g.scale
+          }
+        } else def.apply(nodes, p, state.clock.elapsedTime)
       }
       // small natural head movement while talking
       talk.current = THREE.MathUtils.lerp(talk.current, isSpeaking() ? 1 : 0, 0.05)

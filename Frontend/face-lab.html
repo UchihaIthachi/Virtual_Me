@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Face lab</title>
+    <!-- Stage 4 experiment. Dev only: `npm run dev`, then open /face-lab.html.
+         Not part of the production build (vite builds index.html only). -->
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+      body { margin: 0; background: #0b0d12; color: #e2e8f0; }
+      main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px; min-height: 100vh; box-sizing: border-box; }
+      #head { position: relative; height: 72vh; border-radius: 16px; overflow: hidden; background: #111827; }
+      aside { display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+      textarea { width: 100%; box-sizing: border-box; min-height: 80px; background: #111827; color: inherit; border: 1px solid #334155; border-radius: 10px; padding: 8px; font: inherit; }
+      button { background: #1f2937; color: inherit; border: 1px solid #334155; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; }
+      button.on { background: #e2e8f0; color: #0b0d12; }
+      .row { display: flex; flex-wrap: wrap; gap: 6px; }
+      pre { background: #111827; border-radius: 10px; padding: 10px; margin: 0; white-space: pre-wrap; font-size: 12px; }
+      .note { color: #94a3b8; font-size: 12px; }
+      @media (max-width: 760px) { main { grid-template-columns: 1fr; } #head { height: 55vh; } }
+      #head canvas { position: absolute; inset: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="head" data-testid="face-head"></div>
+      <aside>
+        <strong>Face lab (Stage 4 experiment)</strong>
+        <span class="note">A LAM Gaussian head driven by Virtual Me's own voice, visemes and emotion engine. Sample head from LAM_WebRender (CC-BY-NC, not shipped).</span>
+        <label>Head (.zip) <input id="asset" value="/face-lab-assets/p2-1.zip" style="width:100%" /></label>
+        <button id="load">Load sample head</button>
+        <label>Or any LAM head: <input id="file" type="file" accept=".zip" /></label>
+        <span class="note">Drop a ZIP on the head too. Make one from a photo in LAM's online demo (Hugging Face or ModelScope) and download its ZIP. Use only your own face, or one you have permission to use. <span id="picked"></span></span>
+        <textarea id="text">Hi! I'm Harshana's assistant. He builds trading systems in Java and Go, and contributes to open source.</textarea>
+        <div class="row"><button id="speak">Speak</button><button id="stop">Stop</button><button id="mouth">Mouth test</button></div>
+        <div class="row" id="moods"></div>
+        <label><input type="checkbox" id="mirror" /> Show live blendshapes</label>
+        <pre id="stats" data-testid="face-stats">not loaded</pre>
+        <pre id="bs" hidden></pre>
+      </aside>
+    </main>
+    <script type="module" src="/src/faceLab.js"></script>
+  </body>
+</html>

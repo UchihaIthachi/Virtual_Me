@@ -5,7 +5,8 @@
   "description": "Smoke tests for the Virtual Me site. Kept outside Frontend/ so the Netlify build and its lockfiles are untouched.",
   "scripts": {
     "test": "playwright test",
-    "test:headed": "playwright test --headed"
+    "test:headed": "playwright test --headed",
+    "baseline": "playwright test --config baseline.config.js"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"

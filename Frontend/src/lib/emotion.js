@@ -12,7 +12,7 @@
 //
 // Pure JavaScript (no three.js), so it can be unit-tested.
 
-const AROUSAL = { laugh: 0.9, surprised: 0.9, crazy: 0.9, angry: 0.8, funnyFace: 0.75, proud: 0.65, love: 0.6, curious: 0.6, confident: 0.55, smile: 0.5, thinking: 0.45, embarrassed: 0.45, default: 0.4, sad: 0.2 }
+const AROUSAL = { laugh: 0.9, surprised: 0.9, crazy: 0.9, angry: 0.8, funnyFace: 0.75, proud: 0.65, love: 0.6, curious: 0.6, confident: 0.55, smile: 0.5, thinking: 0.45, embarrassed: 0.45, default: 0.4, sad: 0.2, apologetic: 0.3 }
 
 const approach = (cur, target, lambda, dt) => target + (cur - target) * Math.exp(-lambda * dt)
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v)
@@ -28,16 +28,21 @@ export function createEmotionEngine(expressions, rest = {}, rand = Math.random) 
   const gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 0.8 }
   let thinking = false
 
-  function set(name) {
+  /** strength 0..1: how big the expression is (small reactions use about 0.6). */
+  function set(name, strength = 1) {
     const key = expressions[name] ? name : null
     if (key === primary) {
-      if (key) w.get(key).age = 0
+      if (key) {
+        w.get(key).age = 0
+        w.get(key).gain = strength
+      }
       return
     }
     for (const [n, s] of w) if (n !== key) s.target = 0
     if (key) {
       const s = w.get(key) || { weight: 0, target: 1, age: 0 }
-      s.target = 1
+      s.gain = strength
+      s.target = strength
       s.age = 0
       w.set(key, s)
     }
@@ -65,7 +70,7 @@ export function createEmotionEngine(expressions, rest = {}, rand = Math.random) 
     clock += dt
     for (const [n, s] of w) {
       s.age += dt
-      if (n === primary) s.target = s.age < 1.2 ? 1 : speaking ? 0.6 : 0.3
+      if (n === primary) s.target = (s.gain ?? 1) * (s.age < 1.2 ? 1 : speaking ? 0.6 : 0.3)
       s.weight = approach(s.weight, s.target, s.target > s.weight ? 6 : 2.5, dt)
       if (s.target === 0 && s.weight < 0.01) w.delete(n)
     }

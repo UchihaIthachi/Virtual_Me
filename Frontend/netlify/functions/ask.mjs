@@ -36,21 +36,26 @@ function speakable(text) {
   return t.length > 420 ? `${t.slice(0, 417).replace(/\s+\S*$/, "")}...` : t;
 }
 
-// Mood from the question and reply: facial expression, animation and a body
-// gesture (nod, shrug, wave...). Keeps the avatar lively without another model call.
+// Mood from the question and reply: a face, how big the reaction is (size) and an
+// optional small gesture. Keeps the avatar lively without another model call.
+// Reactions are small by default; medium only when the visitor praised something.
+// No full-body clips: `animation` stays "idle" (kept for older clients).
+// See docs/AVATAR-PLAN.md section 7 and Frontend/src/lib/avatarEvents.js.
+const PRAISE = /\b(congrat\w*|well done|great (job|work)|nice (job|work)|good (job|work)|awesome|amazing|impressive|brilliant|proud of)\b/;
 function mood(question, answer) {
   const q = question.toLowerCase();
   const a = answer.toLowerCase();
-  const m = (facialExpression, animation, gesture) => ({ facialExpression, animation, ...(gesture ? { gesture } : {}) });
-  if (/\b(hi|hello|hey|good (morning|evening|afternoon))\b/.test(q)) return m("smile", "idle", "wave");
-  if (/\b(sorry|can't|cannot|don't know|do not know|only answer|not sure|no information)\b/.test(a)) return m("embarrassed", "idle", "shrug");
-  if (/\b(open to|available|looking for|hire|yes,|yes!)\b/.test(a)) return m("smile", "idle", "nod");
-  if (/\b(merged|certif|won|award|first|live in production|shipped|final stage|only engineer|solo)\b/.test(a)) return m("proud", "happy", "nod");
-  if (/\b(why|how come|what if)\b/.test(q)) return m("thinking", "idle", "think");
-  if (/\b(latency|gateway|fix|kafka|architecture|throughput|kubernetes|java|go\b|design)\b/.test(a)) return m("confident", "idle", "lean");
-  if (/\b(fun|hobby|hobbies|free time|enjoy)\b/.test(q)) return m("laugh", "happy", "laugh");
-  if (/\?\s*$/.test(answer)) return m("curious", "idle", "lean");
-  return m("confident", "idle", "nod");
+  const m = (facialExpression, size, gesture) => ({ facialExpression, animation: "idle", size, ...(gesture ? { gesture } : {}) });
+  if (/\b(hi|hello|hey|good (morning|evening|afternoon))\b/.test(q)) return m("smile", "small", "wave");
+  if (/\b(sorry|can't|cannot|don't know|do not know|only answer|not sure|no information)\b/.test(a)) return m("embarrassed", "small", "shrug");
+  if (PRAISE.test(q)) return m("smile", "medium", "nod");
+  if (/\b(open to|available|looking for|hire|yes,|yes!)\b/.test(a)) return m("smile", "small", "nod");
+  if (/\b(merged|certif|won|award|first|live in production|shipped|final stage|only engineer|solo)\b/.test(a)) return m("proud", "small", "nod");
+  if (/\b(why|how come|what if)\b/.test(q)) return m("thinking", "small", "think");
+  if (/\b(latency|gateway|fix|kafka|architecture|throughput|kubernetes|java|go\b|design)\b/.test(a)) return m("confident", "small", "lean");
+  if (/\b(fun|hobby|hobbies|free time|enjoy)\b/.test(q)) return m("smile", "medium");
+  if (/\?\s*$/.test(answer)) return m("curious", "small", "lean");
+  return m("confident", "small", "nod");
 }
 
 const MAX_SENTENCES = 4;
@@ -100,7 +105,8 @@ function agentRequest(message, history, clientIp, ids, persona, signal) {
 const AGENT_FIELDS = (b) => ({
   text: String(b.say || "").slice(0, 300),
   facialExpression: b.emotion || "default",
-  animation: b.animation || "idle",
+  animation: "idle", // emotions never play a full-body clip (docs/AVATAR-PLAN.md)
+  size: ["small", "medium", "big"].includes(b.size) ? b.size : "small",
   ...(b.gesture ? { gesture: b.gesture } : {}),
   ...(b.show ? { show: b.show } : {}),
   provenance: b.provenance,
@@ -173,7 +179,7 @@ function streamAnswer(message, history, clientIp, ids, persona, clientSignal) {
         if (!text || said >= MAX_SENTENCES) return;
         const m = mood(message, text);
         // the gesture only on the first sentence; later ones just keep the face
-        send({ t: "say", text, facialExpression: m.facialExpression, animation: m.animation, ...(first && m.gesture ? { gesture: m.gesture } : {}) });
+        send({ t: "say", text, facialExpression: m.facialExpression, animation: m.animation, size: m.size, ...(first && m.gesture ? { gesture: m.gesture } : {}) });
         first = false;
         said += 1;
       };
@@ -224,7 +230,7 @@ function streamAnswer(message, history, clientIp, ids, persona, clientSignal) {
       } catch (err) {
         if (!clientSignal?.aborted) {
           console.error("ask stream failed:", err?.message || err);
-          if (!said) send({ t: "say", text: "Sorry, my brain is offline for a moment. Please try again in a bit.", facialExpression: "sad", animation: "loser" });
+          if (!said) send({ t: "say", text: "Sorry, my brain is offline for a moment. Please try again in a bit.", facialExpression: "apologetic", animation: "idle", size: "small", gesture: "dip" });
           send({ t: "done", error: true });
         }
       } finally {
@@ -315,7 +321,7 @@ export default async (req, context) => {
   }
   const message = String(body?.message || "").trim().slice(0, MAX_INPUT);
   if (!message) {
-    return json({ messages: [{ text: "Hi! I'm Harshana's assistant. Ask me about his work, trading systems, open source, or his life off the clock.", facialExpression: "smile", animation: "happy" }] });
+    return json({ messages: [{ text: "Hi! I'm Harshana's assistant. Ask me about his work, trading systems, open source, or his life off the clock.", facialExpression: "smile", animation: "idle", size: "small", gesture: "wave" }] });
   }
   const history = Array.isArray(body?.history)
     ? body.history
@@ -340,7 +346,7 @@ export default async (req, context) => {
     return json({ messages: [{ text, ...mood(message, text) }] });
   } catch (err) {
     console.error("ask failed:", err?.message || err);
-    return json({ messages: [{ text: "Sorry, my brain is offline for a moment. Please try again in a bit.", facialExpression: "sad", animation: "loser" }] });
+    return json({ messages: [{ text: "Sorry, my brain is offline for a moment. Please try again in a bit.", facialExpression: "apologetic", animation: "idle", size: "small", gesture: "dip" }] });
   }
 };
 

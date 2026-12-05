@@ -1,0 +1,297 @@
+{
+  "actions": {
+    "button-wave/full": {
+      "seconds": 21.77,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 13.2,
+      "headFastestDegPerSec": 9,
+      "headMedianDegPerSec": 5.2
+    },
+    "button-nod/full": {
+      "seconds": 22.98,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 17.2,
+      "headFastestDegPerSec": 15,
+      "headMedianDegPerSec": 4.9
+    },
+    "button-no/full": {
+      "seconds": 21.83,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 13.1,
+      "headFastestDegPerSec": 22,
+      "headMedianDegPerSec": 4.5
+    },
+    "button-think/full": {
+      "seconds": 23.48,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 18.7,
+      "headFastestDegPerSec": 15,
+      "headMedianDegPerSec": 5.8
+    },
+    "button-shrug/full": {
+      "seconds": 21.42,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 18.9,
+      "headFastestDegPerSec": 24,
+      "headMedianDegPerSec": 4.7
+    },
+    "button-laugh/full": {
+      "seconds": 19.03,
+      "testBrowserFps": 2.5,
+      "hipsTravelCm": 15.4,
+      "headFastestDegPerSec": 18,
+      "headMedianDegPerSec": 5.5
+    },
+    "button-bow/full": {
+      "seconds": 20.43,
+      "testBrowserFps": 2.4,
+      "hipsTravelCm": 10.1,
+      "headFastestDegPerSec": 24,
+      "headMedianDegPerSec": 5
+    },
+    "button-wink/full": {
+      "seconds": 22.42,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 10.9,
+      "headFastestDegPerSec": 9,
+      "headMedianDegPerSec": 5.1
+    },
+    "button-jump/full": {
+      "seconds": 20.38,
+      "testBrowserFps": 2.4,
+      "hipsTravelCm": 49.5,
+      "headFastestDegPerSec": 73,
+      "headMedianDegPerSec": 5.5
+    },
+    "button-look/full": {
+      "seconds": 21.57,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 11.4,
+      "headFastestDegPerSec": 42,
+      "headMedianDegPerSec": 5.5
+    },
+    "button-sad/full": {
+      "seconds": 23.2,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 17.4,
+      "headFastestDegPerSec": 12,
+      "headMedianDegPerSec": 4.8
+    },
+    "button-proud/full": {
+      "seconds": 18.28,
+      "testBrowserFps": 2.5,
+      "hipsTravelCm": 14,
+      "headFastestDegPerSec": 10,
+      "headMedianDegPerSec": 4.4
+    },
+    "button-dance/full": {
+      "seconds": 19.63,
+      "testBrowserFps": 2.2,
+      "hipsTravelCm": 11.7,
+      "headFastestDegPerSec": 17,
+      "headMedianDegPerSec": 4.9
+    },
+    "button-kiss/full": {
+      "seconds": 20.03,
+      "testBrowserFps": 2.2,
+      "hipsTravelCm": 15.1,
+      "headFastestDegPerSec": 20,
+      "headMedianDegPerSec": 4.9
+    },
+    "server-greeting/full": {
+      "seconds": 20.83,
+      "testBrowserFps": 2.4,
+      "hipsTravelCm": 17.9,
+      "headFastestDegPerSec": 10,
+      "headMedianDegPerSec": 4.6
+    },
+    "server-achievement/full": {
+      "seconds": 19.45,
+      "testBrowserFps": 2.4,
+      "hipsTravelCm": 17.6,
+      "headFastestDegPerSec": 19,
+      "headMedianDegPerSec": 5.1
+    },
+    "server-hobby/full": {
+      "seconds": 22.77,
+      "testBrowserFps": 2.2,
+      "hipsTravelCm": 11.9,
+      "headFastestDegPerSec": 17,
+      "headMedianDegPerSec": 5.4
+    },
+    "server-technical/full": {
+      "seconds": 21.48,
+      "testBrowserFps": 2.1,
+      "hipsTravelCm": 15,
+      "headFastestDegPerSec": 10,
+      "headMedianDegPerSec": 5.4
+    },
+    "server-why/full": {
+      "seconds": 21.47,
+      "testBrowserFps": 2.1,
+      "hipsTravelCm": 13.9,
+      "headFastestDegPerSec": 20,
+      "headMedianDegPerSec": 5.2
+    },
+    "server-dont-know/full": {
+      "seconds": 21.55,
+      "testBrowserFps": 2.2,
+      "hipsTravelCm": 13.5,
+      "headFastestDegPerSec": 20,
+      "headMedianDegPerSec": 4.9
+    },
+    "server-error-offline/full": {
+      "seconds": 22.83,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 19.1,
+      "headFastestDegPerSec": 15,
+      "headMedianDegPerSec": 4.9
+    },
+    "button-think/face": {
+      "seconds": 20.22,
+      "testBrowserFps": 2.4,
+      "hipsTravelCm": 10.2,
+      "headFastestDegPerSec": 19,
+      "headMedianDegPerSec": 4.9
+    },
+    "button-shrug/face": {
+      "seconds": 21.65,
+      "testBrowserFps": 2.4,
+      "hipsTravelCm": 13,
+      "headFastestDegPerSec": 28,
+      "headMedianDegPerSec": 4.4
+    },
+    "button-laugh/face": {
+      "seconds": 20.78,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 13.4,
+      "headFastestDegPerSec": 15,
+      "headMedianDegPerSec": 5.1
+    },
+    "button-sad/face": {
+      "seconds": 22.97,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 11,
+      "headFastestDegPerSec": 15,
+      "headMedianDegPerSec": 4.9
+    },
+    "button-proud/face": {
+      "seconds": 20.62,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 12.1,
+      "headFastestDegPerSec": 27,
+      "headMedianDegPerSec": 4.6
+    },
+    "server-achievement/face": {
+      "seconds": 19.68,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 13.5,
+      "headFastestDegPerSec": 21,
+      "headMedianDegPerSec": 4.1
+    },
+    "server-hobby/face": {
+      "seconds": 21.42,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 17.6,
+      "headFastestDegPerSec": 19,
+      "headMedianDegPerSec": 5.3
+    },
+    "server-dont-know/face": {
+      "seconds": 19.85,
+      "testBrowserFps": 2.3,
+      "hipsTravelCm": 16.7,
+      "headFastestDegPerSec": 12,
+      "headMedianDegPerSec": 4.3
+    },
+    "server-error-offline/face": {
+      "seconds": 19.28,
+      "testBrowserFps": 2.4,
+      "hipsTravelCm": 17.4,
+      "headFastestDegPerSec": 19,
+      "headMedianDegPerSec": 5.5
+    }
+  },
+  "idle": {
+    "seconds": 59.56,
+    "testBrowserFps": 2.2,
+    "hipsTravelCm": 16.4,
+    "headFastestDegPerSec": 9,
+    "headMedianDegPerSec": 4.3,
+    "blinksPerMin": 14.1,
+    "spineCyclesPerMin": 17.1,
+    "note": "spine cycles include the idle clip own sway plus breathing"
+  },
+  "shapes": {
+    "count": 67,
+    "missing": [],
+    "names": [
+      "viseme_sil",
+      "viseme_PP",
+      "viseme_FF",
+      "viseme_TH",
+      "viseme_DD",
+      "viseme_kk",
+      "viseme_CH",
+      "viseme_SS",
+      "viseme_nn",
+      "viseme_RR",
+      "viseme_aa",
+      "viseme_E",
+      "viseme_I",
+      "viseme_O",
+      "viseme_U",
+      "browDownLeft",
+      "browDownRight",
+      "browInnerUp",
+      "browOuterUpLeft",
+      "browOuterUpRight",
+      "eyeSquintLeft",
+      "eyeSquintRight",
+      "eyeWideLeft",
+      "eyeWideRight",
+      "jawForward",
+      "jawLeft",
+      "jawRight",
+      "mouthFrownLeft",
+      "mouthFrownRight",
+      "mouthPucker",
+      "mouthShrugLower",
+      "mouthShrugUpper",
+      "noseSneerLeft",
+      "noseSneerRight",
+      "mouthLowerDownLeft",
+      "mouthLowerDownRight",
+      "mouthLeft",
+      "mouthRight",
+      "eyeLookDownLeft",
+      "eyeLookDownRight",
+      "eyeLookUpLeft",
+      "eyeLookUpRight",
+      "eyeLookInLeft",
+      "eyeLookInRight",
+      "eyeLookOutLeft",
+      "eyeLookOutRight",
+      "cheekPuff",
+      "cheekSquintLeft",
+      "cheekSquintRight",
+      "jawOpen",
+      "mouthClose",
+      "mouthFunnel",
+      "mouthDimpleLeft",
+      "mouthDimpleRight",
+      "mouthStretchLeft",
+      "mouthStretchRight",
+      "mouthRollLower",
+      "mouthRollUpper",
+      "mouthPressLeft",
+      "mouthPressRight",
+      "mouthUpperUpLeft",
+      "mouthUpperUpRight",
+      "mouthSmileLeft",
+      "mouthSmileRight",
+      "tongueOut",
+      "eyeBlinkLeft",
+      "eyeBlinkRight"
+    ]
+  }
+}
