@@ -17,7 +17,7 @@ Status: ✔ checked on the date shown · ❓ to check · ⚠️ action needed. L
 | OpenRouter `:free` | LLM | 50 req/day (1,000 with a one-time $10 top-up) | Varies by model | Knowledge pack | ✔ in use |
 | ~~Cerebras~~ | — | Free tier ended 21 Jul 2026 ($5 one-time trial) | — | — | ✔ removed from portfolio chat (Dec 2026) |
 | ~~GitHub Models~~ | — | Retired 30 Jul 2026 | — | — | ✔ removed from portfolio chat (Dec 2026) |
-| Google Fonts (Poppins, Work Sans) | UI fonts | Free | Visitor IP goes to Google on page load | System fonts | ⚠️ Self-host the two fonts (privacy + one fewer runtime fetch) |
+| ~~Google Fonts~~ → self-hosted Poppins + Work Sans (`public/fonts`, OFL-1.1) | UI fonts | Free | No third-party request | — | ✔ Dec 2026 |
 | Web Speech (browser) | Voice + mic | Free | Chrome sends mic audio to Google for recognition | Text chat | ✔ |
 | Planned: Tavily, Jina Reader | Research (Stage 5) | Tavily 1,000 credits/month; Jina free key | Queries leave the site | Research off | ❓ when Stage 5 starts |
 | Planned: Hugging Face / jsDelivr CDN | Kokoro model files (Stage 1) | Free | File downloads only | Web Speech voice | ❓ Stage 1 |
@@ -29,16 +29,16 @@ Status: ✔ checked on the date shown · ❓ to check · ⚠️ action needed. L
 | react, react-dom | 18.2 | MIT | |
 | three | 0.153.0 | MIT | LAM renderer reportedly needs ≥ 0.160 (Stage 4 only) |
 | @react-three/fiber | 8.13.3 | MIT | |
-| @react-three/drei | 9.75.0 | MIT | |
+| @react-three/drei | 9.122.0 | MIT | Upgraded Dec 2026 (lodash.pick advisory) |
 | leva | 0.9.x | MIT | Debug controls (`<Leva hidden />`) |
-| @react-three/xr | 5.7.x | MIT | ⚠️ **Not imported anywhere**: remove when the lockfiles are next regenerated |
-| vite | 4.x | MIT | Old major; upgrade with the three upgrade |
+| ~~@react-three/xr~~ | — | — | ✔ Removed Dec 2026 (never imported) |
+| vite | 5.4.x | MIT | Upgraded Dec 2026; vite ≤ 6 still has a dev-server-only esbuild advisory |
 | tailwindcss, postcss, autoprefixer | 3.x / 8.x / 10.x | MIT | |
 | Draco decoder (`public/draco/`) | — | Apache-2.0 | Self-hosted |
 | Simple Icons paths (`lib/logos.js`) | — | CC0-1.0 | |
 | @playwright/test (`tests/`, dev only) | 1.63.0 | Apache-2.0 | Not part of the site build |
 
-⚠️ `Frontend/` has **both** `pnpm-lock.yaml` and `yarn.lock`. Netlify picks one package manager; keep one lockfile to avoid surprises (decide in Stage 0).
+✔ One lockfile since Dec 2026: `Frontend/package-lock.json` (npm).
 
 ## Models and assets
 
@@ -46,7 +46,7 @@ Status: ✔ checked on the date shown · ❓ to check · ⚠️ action needed. L
 |---|---|---|---|---|
 | `public/models/me.glb` (2.9 MB, 15 visemes + 52 ARKit) | Ready Player Me (service closed 31 Jan 2026) | RPM avatar terms at creation time | Exported file keeps working; personal non-commercial use | ❓ Keep a copy of the terms if available |
 | `public/models/animations.glb` (1.2 MB, 7 clips) | Original hotel-assistant project | Unknown origin (RPM or Mixamo style clips) | ❓ | ❓ Find the source; replace with Mixamo/CC0 clips if unknown |
-| `public/models/rpm.fbx` (2.1 MB) | RPM | — | — | ⚠️ Not loaded by the code → remove from the site |
+| ~~`public/models/rpm.fbx`~~ | RPM | — | — | ✔ Removed Dec 2026 |
 | Kokoro-82M via HeadTTS 1.4.0 | onnx-community (HF) + jsDelivr, loaded on opt-in | Apache-2.0 model, MIT HeadTTS | Yes | ✔ in use (Natural voice, beta), q8 → fp16 |
 | Silero VAD v5 (in `@ricky0123/vad-web` 0.0.31, ISC) + `onnxruntime-web` 1.22.0 (MIT) | jsDelivr, loaded on opt-in | MIT (model) | Yes | ✔ in use (Interrupt by voice, beta) |
 | Planned: laugh clips | To record or CC0 | Must be own recording or CC0 | Yes | Stage 1 |
@@ -59,4 +59,4 @@ Status: ✔ checked on the date shown · ❓ to check · ⚠️ action needed. L
 |---|---|---|
 | Provider API keys | Portfolio Netlify env only | Never in Virtual Me, never in the browser |
 | `CHAT_PARTNER_TOKEN` | Both sites' Netlify env | Lets the portfolio rate-limit per visitor |
-| Old ElevenLabs / Google keys | Were committed in the old `Backend/` | Must stay revoked (LEARNINGS) |
+| Old ElevenLabs / Google keys, incl. `Backend/service-account.json` (GCP project `neural-map-430119-j5`) | In the public git history of the old `Backend/` | ⚠️ Delete the service-account key in Google Cloud; confirm ElevenLabs key is revoked |
