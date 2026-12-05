@@ -14,13 +14,21 @@ test.beforeEach(async ({ page }) => {
 
 test('page loads without errors and the chat box is usable', async ({ page }) => {
   const errors = []
+  const thirdParty = []
   page.on('pageerror', (e) => errors.push(e.message))
+  // fonts and models come from this site: no Google Fonts or other CDN on page load
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (!['127.0.0.1', 'localhost'].includes(u.hostname) && !u.protocol.startsWith('data')) thirdParty.push(u.hostname)
+  })
   await page.goto('/')
   await expect(page).toHaveTitle(/Harshana/)
   await expect(page.locator('canvas').first()).toBeVisible()
   const box = page.getByRole('textbox').first()
   await expect(box).toBeVisible()
   expect(errors, errors.join('\n')).toEqual([])
+  expect(thirdParty, thirdParty.join(', ')).toEqual([])
+  expect(await page.evaluate(() => document.fonts.check('600 16px Poppins'))).toBe(true)
 })
 
 test('a local answer is shown without calling the server', async ({ page }) => {

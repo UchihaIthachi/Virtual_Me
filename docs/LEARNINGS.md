@@ -2,6 +2,14 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (clean-up)
+
+- **One package manager: npm.** `yarn.lock` and `pnpm-lock.yaml` (both from the 2024 init) replaced by `package-lock.json`; tests install with `npm ci`.
+- **Dependencies:** removed `@react-three/xr` (never imported); `@react-three/drei` 9.75 → **9.122.0** (fixes the high-severity `lodash.pick` advisory), `vite` 4 → **5.4**, `@vitejs/plugin-react` 3 → **4**. `npm audit` for Frontend: 5 → 2, and the remaining two are dev-server only (esbuild in vite ≤ 6; fixing needs vite 7). three stays at 0.153 (drei 9.122 shows a peer warning from `@monogrid/gainmap-js` wanting a newer three; nothing we use loads gain maps). Build 1,360 kB / 397 kB gzip; all 32 tests pass.
+- **Fonts self-hosted:** Poppins 500/600/700 and Work Sans 400/500/600 (latin, woff2, 108 KB total, OFL-1.1, from @fontsource 5.3.0) in `public/fonts/`. The smoke test now fails if the page requests **any** third-party host on load, and checks Poppins is available.
+- **Removed:** the old `Backend/` (Express + Rhubarb + ffmpeg binaries, 666 files, ~500 MB locally; most of GitHub's 85 Dependabot alerts came from its `package-lock.json`) and `public/models/rpm.fbx` (2 MB, never loaded). Both remain in git history.
+- **Secret in history:** `Backend/service-account.json` (a Google Cloud service-account key for project `neural-map-430119-j5`) was committed in 2024 and deleted from the tree in Oct 2026, but it's still in the public history. Deleting the file doesn't make it safe: the key must be **deleted in Google Cloud** (IAM → Service accounts → Keys).
+
 ## 2026-12-05 (Stage 2: thinking)
 
 ### Where the brain lives

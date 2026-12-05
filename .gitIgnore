@@ -40,4 +40,3 @@ _vm_review_on.tgz
 # Playwright
 tests/test-results/
 tests/playwright-report/
-Frontend/package-lock.json

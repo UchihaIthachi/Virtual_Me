@@ -17,7 +17,7 @@
 ### Local
 `cd Frontend && npx netlify dev` (runs the site and `/api/ask` together).
 
-> `Backend/` is the old Express + Rhubarb version, kept for reference; the Netlify site doesn't use it.
+> The old Express + Rhubarb backend (`Backend/`) was removed in Dec 2026; it's still in the git history (before commit "Clean-up: remove the unused backend…").
 
 ---
 

@@ -65,7 +65,7 @@ Every component in [ROADMAP.md](ROADMAP.md) mapped to the actual code. Checked b
 | Status check from portfolio | EXISTS | portfolio `vm-status.mjs` | — |
 | Debug hooks | EXISTS | `?debug` → `window.__vm` | — |
 | Automated tests | PARTIAL | `tests/` Playwright smoke tests (Dec 2026), no CI yet | CI later; agent eval in Stage 2 |
-| Old backend | EXISTS (unused) | `Backend/` Express + Rhubarb + ffmpeg (large binaries) | Remove or move out of the repo; old keys must stay revoked |
+| Old backend | REMOVED (Dec 2026) | still in git history | Delete the old GCP service-account key in Google Cloud |
 | Dependency / licence register | MISSING | — | Stage 0 |
 
 ## 5. Dependency-ordered implementation plan
@@ -80,7 +80,7 @@ No restructuring of the working app: each step lands in the current folders.
 5. ✅ Playwright smoke tests in `tests/` (outside the Netlify build): 3 tests × desktop + phone, 6/6 passing.
 6. ✅ `lib/capabilities.js`: detect WebGPU, `deviceMemory`, reduced motion, mic, speech; log it once to analytics.
 7. ◐ Baseline in LEARNINGS.md: JS size done (1,339 kB / 391 kB gzip); load time, FPS and RAM on a real laptop and phone still to measure.
-8. Remaining housekeeping (from REGISTER.md): remove `@react-three/xr` and `public/models/rpm.fbx`, keep one lockfile, self-host the fonts, find the source of `animations.glb`.
+8. ✅ Housekeeping (Dec 2026): removed `@react-three/xr`, `rpm.fbx` and the old `Backend/`; one lockfile (npm); fonts self-hosted; drei 9.122 + vite 5. Still open: find the source of `animations.glb`.
 
 ### Stage 1 (Jan–Feb): Alive
 1. ✅ `lib/conversation.js`: turn IDs; stale replies and speech ignored (explicit named states still to add) (`IDLE → LISTENING → THINKING → SPEAKING → INTERRUPTED`) with turn IDs; `useChat` uses it; stale `speak().then()` ignored.
