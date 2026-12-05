@@ -2,6 +2,14 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Stage 3, third slice: phone, panel buttons, timing)
+
+- **Phone layout:** with a panel open on a phone in portrait, the panel sat over the avatar's face. Now the camera switches to an `under` view (`Experience.jsx`: aims above the head) so the face sits in the gap between the panel and the captions. It goes back to the chosen view when the panel closes. Checked with Pixel 7 screenshots: diagram, chart, Lab, full screen.
+- **Loading state:** while Mermaid or ECharts loads, the panel says "Drawing the diagram…" / "Drawing…" instead of an empty box (on a phone the first diagram took over 1.5 s).
+- **Panel buttons:** **Explain this** asks the agent about what is on screen (the panel's own text goes in the question, max 480 chars) and keeps the panel up while he explains. Trading diagrams (FIX, order, exchange, gateway…) also get **Simulate an exchange outage**, which opens the Lab. Both are counted on /insights (`vm_panel`).
+- **Timing the first panel:** the portfolio's `npm run agent:eval` now reads the stream as it arrives and prints the time to the first spoken beat and the panel's delay after it (median and max). Over 3 s is flagged. It also now counts panels the server sends as their own `show` event (timeline, open-source chart); before, those were missed.
+- Tests: `stage3.spec.js` + panel-buttons test: suite **52/52**.
+
 ## 2026-12-05 (Stage 3, second slice: point, diagrams, dashboards)
 
 - **Point gesture** (`lib/gestures.js` `point`, 2.4 s): head turns toward the panel (+0.4 rad Y) and the left arm lifts and swings out (`LeftArm` x -0.75, z +0.3; `LeftForeArm` x -0.25). The axes were found by trying variants and screenshotting (`window.__vm.GESTURES` can be overridden live). `Avatar.jsx` plays it once whenever a *new* panel appears (a `lastPanel` ref); not in bubble view, where the arm is off screen.

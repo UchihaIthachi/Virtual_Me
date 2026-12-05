@@ -125,17 +125,21 @@ const VIEWS = {
   full: [0, 1.9, 4.6, 0, 1.0, 0],
   // the round bubble beside a full-screen panel: head and shoulders only
   bubble: [0, 1.6, 0.78, 0, 1.58, 0],
+  // phone portrait with a panel open at the top: aim above the head so the
+  // face sits in the gap between the panel and the captions
+  under: [0, 1.74, 1.6, 0, 1.84, 0],
 };
 
 export const Experience = () => {
   const cameraControls = useRef();
-  const { view = "face", message, P, stageFull } = useChat();
+  const { view = "face", message, P, stageFull, display, mode } = useChat();
   // step back for big moves so the whole dance / jump is in frame
   const bigMove = !!message && ["dance", "jump"].includes(message.animation);
-  const current = stageFull ? "bubble" : bigMove ? "full" : view;
   // tall phone screens: step back a little so the head isn't cut off
   const aspect = useThree((st) => st.size.width / st.size.height);
-  const back = stageFull ? 1 : aspect < 0.8 ? 1.45 : aspect < 1.2 ? 1.2 : 1;
+  const panelUp = aspect < 0.8 && !stageFull && (!!display || mode === "lab");
+  const current = stageFull ? "bubble" : bigMove ? "full" : panelUp ? "under" : view;
+  const back = stageFull || panelUp ? 1 : aspect < 0.8 ? 1.45 : aspect < 1.2 ? 1.2 : 1;
   const at = (v) => {
     const [x, y, z, tx, ty, tz] = VIEWS[v];
     return [x, y, tz + (z - tz) * back, tx, ty, tz];

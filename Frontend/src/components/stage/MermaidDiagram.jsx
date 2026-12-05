@@ -61,7 +61,7 @@ export function MermaidDiagram({ nodes, edges, vertical, fallback }) {
     }
   }, [nodes, edges, vertical, rid])
   if (failed) return fallback
-  if (!svg) return <div className='h-24 animate-pulse rounded-xl bg-white/[0.04]' aria-hidden />
+  if (!svg) return <div className='grid h-24 animate-pulse place-items-center rounded-xl bg-white/[0.04] text-xs text-white/50'>Drawing the diagram…</div>
   // Mermaid output (strict mode, labels escaped above): sized to the panel
   return <div className='vm-mermaid flex justify-center [&_svg]:h-auto [&_svg]:max-w-full' dangerouslySetInnerHTML={{ __html: svg }} />
 }

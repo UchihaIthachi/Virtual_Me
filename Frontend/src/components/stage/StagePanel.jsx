@@ -5,11 +5,19 @@
 import { useChat } from '../../hooks/useChat'
 import { DisplayBody, badgeFor, describeDisplay } from '../DisplayCard'
 import { SimPanel } from './SimPanel'
+import { track } from '../../lib/track'
+
+const TRADING = /\b(fix|order|exchange|gateway|broker|trade|trading)\b/i
+
+// The question "Explain this" sends: the panel's own text, so the agent knows what is on screen.
+export function explainQuestion(d) {
+  return `Explain this ${d.type} in simple words. ${describeDisplay(d)}`.slice(0, 480)
+}
 
 const TYPE_ICON = { steps: '☰', timeline: '◷', stat: '#', diagram: '⇄', chart: '▥' }
 
 export function StagePanel({ compact }) {
-  const { display, setDisplay, panels, mode, setMode, stageFull, setStageFull } = useChat()
+  const { display, setDisplay, panels, mode, setMode, stageFull, setStageFull, chat } = useChat()
   const lab = mode === 'lab'
   if (!lab && !display && !(mode === 'explain' && !compact)) return null
 
@@ -56,6 +64,34 @@ export function StagePanel({ compact }) {
           <p className='text-sm text-white/60'>Ask me how something works, or for his timeline: diagrams and steps appear here while I explain.</p>
         )}
       </div>
+
+      {/* next steps for this panel */}
+      {!lab && display && (
+        <div className='mt-3 flex flex-wrap gap-1.5'>
+          <button
+            onClick={() => {
+              const d = display
+              track('vm_panel', { label: 'explain' })
+              chat(explainQuestion(d), 'panel')
+              setDisplay(d) // asking clears the stage; keep this panel up while he explains it
+            }}
+            className='rounded-full bg-white/[0.08] px-3 py-1.5 text-[11px] font-semibold text-white/85 hover:bg-white/15'
+          >
+            Explain this
+          </button>
+          {display.type === 'diagram' && TRADING.test(describeDisplay(display)) && (
+            <button
+              onClick={() => {
+                track('vm_panel', { label: 'simulate' })
+                setMode('lab')
+              }}
+              className='rounded-full bg-violet-400/15 px-3 py-1.5 text-[11px] font-semibold text-violet-100 hover:bg-violet-400/25'
+            >
+              Simulate an exchange outage
+            </button>
+          )}
+        </div>
+      )}
 
       {/* history tray: every panel from this conversation */}
       {!lab && panels.length > 1 && (

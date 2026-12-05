@@ -93,3 +93,30 @@ test('diagram panels are drawn by Mermaid; chart panels by ECharts (both loaded 
   await expect(chart.getByRole('img', { name: /Open-source PRs by project/ })).toBeVisible({ timeout: 20_000 })
   await expect(chart.getByText('3 merged, 2 in review')).toBeVisible()
 })
+
+test('panel buttons: "Explain this" asks about what is on screen and keeps the panel; trading diagrams open the Lab', async ({ page }) => {
+  const asked = []
+  const diagram = ndjson([
+    { t: 'say', text: 'Orders go over FIX to the gateway, then to the exchange.', facialExpression: 'confident', animation: 'idle', provenance: 'portfolio_fact', show: { schemaVersion: 1, type: 'diagram', title: 'Order path', provenance: 'portfolio_fact', nodes: ['Broker client', 'Trading gateway', 'Exchange'], edges: [{ from: 'Broker client', to: 'Trading gateway', label: 'FIX' }, { from: 'Trading gateway', to: 'Exchange' }] } },
+    { t: 'done', agent: true },
+  ])
+  const plain = ndjson([{ t: 'say', text: 'The gateway checks each order first.', facialExpression: 'smile', animation: 'idle', provenance: 'explanation' }, { t: 'done', agent: true }])
+  await page.route('**/api/ask', async (r) => {
+    asked.push(JSON.parse(r.request().postData() || '{}').message)
+    await r.fulfill({ status: 200, headers: { 'content-type': 'application/x-ndjson' }, body: asked.length === 1 ? diagram : plain })
+  })
+  await page.goto('/')
+  const box = page.getByRole('textbox').first()
+  await box.fill('How does an order flow?')
+  await box.press('Enter')
+  const stage = page.getByRole('region', { name: /Order path/ })
+  await expect(stage).toBeVisible()
+  await stage.getByRole('button', { name: 'Explain this' }).click()
+  await expect.poll(() => asked.length).toBe(2)
+  expect(asked[1]).toMatch(/^Explain this diagram/)
+  expect(asked[1]).toContain('Broker client to Trading gateway (FIX)')
+  await expect(page.getByText('The gateway checks each order first.').first()).toBeVisible()
+  await expect(page.getByRole('region', { name: /Order path/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Simulate an exchange outage' }).click()
+  await expect(page.getByRole('region', { name: 'FIX order lifecycle simulation' })).toBeVisible()
+})
