@@ -5,7 +5,7 @@ import { ACTIONS, greetingFor, topicsFor, lockedLine, vmBusy } from '../lib/loca
 import { VIRTUAL_ME_READY } from '../lib/persona'
 import { LOOKS } from '../lib/looks'
 import * as Ic from './Icons'
-import { DisplayCard } from './DisplayCard'
+import { StagePanel } from './stage/StagePanel'
 import { track } from '../lib/track'
 import { disableHandsFree, enableHandsFree, handsFreeSupported, setHandsFreeActive } from '../lib/handsfree'
 
@@ -14,6 +14,15 @@ const LINKS = [
   { href: 'https://www.linkedin.com/in/harshana-lakshara/', label: 'LinkedIn', Icon: Ic.Linkedin },
   { href: 'https://harshanalf.netlify.app/portfolio', label: 'Portfolio', Icon: Ic.Globe },
 ]
+// what the visitor wants to do; the same conversation in every mode
+const MODES = [
+  { id: 'talk', label: 'Talk', emoji: '💬' },
+  { id: 'explain', label: 'Explain', emoji: '🧭' },
+  { id: 'lab', label: 'Lab', emoji: '🧪' },
+  { id: 'learn', label: 'Learn', emoji: '📚', soon: true },
+]
+const EXPLAIN_QS = ['How does an order flow through his trading gateway?', 'Show me his career timeline', 'How did he scale the ISA PNR service?', 'Which open source PRs got merged?']
+
 const VIEWS = [
   { id: 'face', label: 'Face' },
   { id: 'half', label: 'Half' },
@@ -96,7 +105,7 @@ function Bars({ on, color = 'bg-emerald-300' }) {
 
 export const UI = ({ hidden }) => {
   const input = useRef()
-  const { display, setDisplay, chat, say, loading, message, log, stop, lastActive, look, setLook, glasses, setGlasses, view, setView, persona, setPersona, P } = useChat()
+  const { mode, setMode, chat, say, loading, message, log, stop, lastActive, look, setLook, glasses, setGlasses, view, setView, persona, setPersona, P } = useChat()
   const TOPICS = topicsFor(persona)
   const [mute, setMute] = useState(isMuted())
   const [panel, setPanel] = useState(null) // 'style' | 'log' | null
@@ -441,8 +450,8 @@ export const UI = ({ hidden }) => {
           </div>
         </div>
 
-        {/* ---------- panel from the agent (hidden while a popover is open) ---------- */}
-        {!panel && <DisplayCard display={display} compact={compact} onClose={() => setDisplay(null)} />}
+        {/* ---------- the stage: agent panels, Lab simulation, history (hidden while a popover is open) ---------- */}
+        {!panel && <StagePanel compact={compact} />}
 
         {/* ---------- popovers (one at a time) ---------- */}
         {panel === 'style' && (
@@ -636,7 +645,30 @@ export const UI = ({ hidden }) => {
           {/* topics + suggested questions: one scrollable row each on small screens */}
           {!busy && !(short && actionsOpen) && (
             <div className={`pointer-events-auto flex flex-col gap-2 ${compact ? '' : 'items-center'}`}>
-              <div className={`vm-scroll ${compact ? '-mx-2.5 px-2.5' : ''} flex max-w-full gap-1 overflow-x-auto`} role='tablist'>
+              <div className={`vm-scroll ${compact ? '-mx-2.5 px-2.5' : ''} flex max-w-full gap-1 overflow-x-auto`} role='tablist' aria-label='Mode'>
+                <div className='flex shrink-0 gap-0.5 rounded-full bg-black/30 p-0.5 ring-1 ring-white/10'>
+                  {MODES.map((m) => (
+                    <button
+                      key={m.id}
+                      role='tab'
+                      aria-selected={mode === m.id}
+                      disabled={m.soon}
+                      title={m.soon ? 'Coming soon: quizzes and flashcards' : undefined}
+                      onClick={() => {
+                        setMode(m.id)
+                        track('vm_action', { label: `Mode · ${m.id}` })
+                      }}
+                      className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-semibold transition ${mode === m.id ? 'bg-emerald-400 text-slate-950' : 'text-white/70 hover:bg-white/10 hover:text-white'} disabled:cursor-not-allowed disabled:opacity-40`}
+                    >
+                      <span className='mr-1'>{m.emoji}</span>
+                      {m.label}
+                      {m.soon && <span className='ml-1 text-[9px] uppercase'>soon</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {mode === 'talk' && (
+              <div className={`vm-scroll ${compact ? '-mx-2.5 px-2.5' : ''} flex max-w-full gap-1 overflow-x-auto`} role='tablist' aria-label='Topics'>
                 <div className={`${glass} flex shrink-0 gap-1 rounded-full p-1`}>
                   {TOPICS.map((t) => (
                     <button
@@ -652,9 +684,10 @@ export const UI = ({ hidden }) => {
                   ))}
                 </div>
               </div>
-              {!short && chips.length > 0 && (
+              )}
+              {!short && mode !== 'lab' && (mode === 'explain' ? EXPLAIN_QS.filter((q) => !asked.has(q)).slice(0, compact ? 4 : 3) : chips).length > 0 && (
                 <div className={`vm-scroll flex gap-2 ${compact ? '-mx-2.5 overflow-x-auto px-2.5' : 'flex-wrap justify-center'}`}>
-                  {chips.map((q, i) => (
+                  {(mode === 'explain' ? EXPLAIN_QS.filter((q) => !asked.has(q)).slice(0, compact ? 4 : 3) : chips).map((q, i) => (
                     <button
                       key={q}
                       onClick={() => send(q, 'topic')}

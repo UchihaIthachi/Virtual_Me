@@ -18,6 +18,8 @@ Status: ✔ checked on the date shown · ❓ to check · ⚠️ action needed. L
 | ~~Cerebras~~ | — | Free tier ended 21 Jul 2026 ($5 one-time trial) | — | — | ✔ removed from portfolio chat (Dec 2026) |
 | ~~GitHub Models~~ | — | Retired 30 Jul 2026 | — | — | ✔ removed from portfolio chat (Dec 2026) |
 | ~~Google Fonts~~ → self-hosted Poppins + Work Sans (`public/fonts`, OFL-1.1) | UI fonts | Free | No third-party request | — | ✔ Dec 2026 |
+| Mermaid 12.3.0 (npm, bundled) | Diagram panels | Free, MIT | Runs in the browser, no requests | List diagram shows instead | ✔ Dec 2026 |
+| Apache ECharts 6.1.0 (npm, bundled) | Dashboard panels | Free, Apache-2.0 | Runs in the browser, no requests | Text list shows instead | ✔ Dec 2026 |
 | Web Speech (browser) | Voice + mic | Free | Chrome sends mic audio to Google for recognition | Text chat | ✔ |
 | Planned: Tavily, Jina Reader | Research (Stage 5) | Tavily 1,000 credits/month; Jina free key | Queries leave the site | Research off | ❓ when Stage 5 starts |
 | Planned: Hugging Face / jsDelivr CDN | Kokoro model files (Stage 1) | Free | File downloads only | Web Speech voice | ❓ Stage 1 |

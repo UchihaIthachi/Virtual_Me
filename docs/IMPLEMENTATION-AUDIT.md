@@ -44,11 +44,11 @@ Every component in [ROADMAP.md](ROADMAP.md) mapped to the actual code. Checked b
 |---|---|---|---|
 | Model + morphs | EXISTS | `public/models/me.glb` (2.9 MB): 15 Oculus visemes + **52 ARKit blendshapes** (LEARNINGS) | The ARKit set also makes the LAM tier-1 mapping easier |
 | Clips | EXISTS | `animations.glb` (1.2 MB): 7 clips | More clips Stage 1 (optional) |
-| Code gestures | EXISTS | `lib/gestures.js`: nod, shake, shrug, think, bow, wave, laugh, lookAround, lean + talk sway | `point` gesture MISSING (needed for panels, Stage 3) |
+| Code gestures | EXISTS | `lib/gestures.js`: nod, shake, shrug, think, bow, wave, laugh, lookAround, lean + talk sway | `point` added 5 Dec 2026 (plays when a panel appears) |
 | Expressions | EXISTS | `Avatar.jsx` 14 expressions + `lib/emotion.js` blending, micro-expressions, saccades, arousal-based blinks, breathing (Dec 2026) | — |
 | Head follows cursor, tap to poke | EXISTS | `Avatar.jsx` `useFrame`, `onClick` | — |
 | Looks, glasses, views | EXISTS | `lib/looks.js` 5 outfits, `Glasses.jsx`, views face/half/full in `useChat` | — |
-| Scene panels | EXISTS (decoration) | `Holo.jsx` candlestick chart + FIX terminal canvas textures, tech badges | Answer-driven 2D stage panels MISSING (Stage 3) |
+| Scene panels | EXISTS (decoration) | `Holo.jsx` candlestick chart + FIX terminal canvas textures, tech badges | Answer-driven 2D stage panels added 5 Dec 2026 (`components/stage/`) |
 | Persona switch | EXISTS | `lib/persona.js`, `VITE_VIRTUAL_ME` | "me" waits for a look-alike |
 | WebGL failure handling | PARTIAL | `ErrorBoundary.jsx` keeps chat usable | No `webglcontextlost` handler |
 | Reduced motion | PARTIAL | `index.css` `prefers-reduced-motion` | Camera/gesture motion not reduced |
@@ -93,7 +93,7 @@ No restructuring of the working app: each step lands in the current folders.
 ### Stage 2 (Mar): Thinking  ✅ first version done 5 Dec 2026 (see LEARNINGS: agent on the portfolio site, single call + server-side retrieval)
 `/api/agent` (new function) with provider adapter + budget manager + tool registry (`ask_portfolio`, `show_display`), beat schema validated server-side, provenance check, failure classes; `ask.mjs` stays as the fallback path; agent eval set in `Frontend/tests/eval/`.
 
-### Stage 3 (Apr–May): Studio MVP
+### Stage 3 (Apr–May): Studio MVP  ◕ mostly done 5 Dec 2026: stage panel + history tray + full screen with avatar bubble, modes, Lab FIX outage simulation, point gesture at new panels, Mermaid diagrams, ECharts open-source dashboard built from portfolio data (see LEARNINGS). Still to do: phone layout check with real devices, first-panel timing check (under 3 s), Kafka sim later (Stage 5).
 2D stage panel, history tray, mode tabs, picture-in-picture avatar, `point` gesture, display spec v1 (Mermaid, ECharts templates, steps, timeline, stat), FIX order-lifecycle simulation.
 
 ### Later

@@ -489,6 +489,8 @@ The idea is good and fits the "avatar is the interface" principle. **As written 
 | 5. Researcher, author, memory | + quizzes/flashcards/interview mode, Kafka/circuit-breaker simulation, open-source dashboard |
 | Not planned | Monaco, Cytoscape, real repo/shell actions, monorepo split |
 
+**Progress (5 Dec 2026):** stage panel, history, full screen, modes, FIX outage Lab, point gesture, Mermaid diagrams and the open-source ECharts dashboard are built and tested. Left: phone check on real devices and timing the first panel.
+
 **Studio MVP done when:** a visitor asks "Explain how a trading gateway works" → the avatar answers from portfolio facts, a diagram appears and the avatar points at it, the visitor runs the outage simulation and the avatar narrates recovery, all panels labelled, on desktop and phone, with the first panel under 3 s after the answer starts and no extra paid calls.
 
 ---
@@ -504,7 +506,7 @@ The idea is good and fits the "avatar is the interface" principle. **As written 
 | M5 | Author | Flip-through books | 5 |
 | M6 | Remembers | Notes graph + learning loop | 6 |
 | M7 | Live talk | Kokoro voice, barge-in, laughs, emotion engine | 2027 Stage 1 |
-| M8 | Studio | 2D stage panels, template dashboards, FIX outage simulation | 2027 Stage 3 |
+| M8 | Studio | 2D stage panels, template dashboards, FIX outage simulation | 2027 Stage 3: ◕ mostly built 5 Dec 2026 |
 | M9 | Face to face (optional) | Photo-real LAM head, only if Stage 4 passes | 2027 Stage 4 |
 
 ## Cost (all free tiers)
