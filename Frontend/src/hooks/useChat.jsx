@@ -100,6 +100,11 @@ export const ChatProvider = ({ children }) => {
         body: JSON.stringify({ message: q, history, persona, stream: true }),
       })
       const onLine = (ev) => {
+        // a panel sent on its own (e.g. a career timeline the server built from the portfolio)
+        if (ev?.t === 'show' && ev.show && isCurrent(turn)) {
+          setDisplay({ ...ev.show, provenance: ev.provenance || 'portfolio_fact' })
+          return
+        }
         if (ev?.t === 'say' && ev.text) {
           if (isCurrent(turn)) setLoading(false) // first sentence: stop "thinking", start talking
           const { t, ...m } = ev

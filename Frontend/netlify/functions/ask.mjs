@@ -146,7 +146,8 @@ async function streamFromAgent(message, history, clientIp, ids, persona, signal,
       else if (ev.t === "beat" && ev.say) {
         send({ t: "say", ...AGENT_FIELDS(ev) });
         beats += 1;
-      } else if (ev.t === "done") meta = ev;
+      } else if (ev.t === "show" && ev.show) send({ t: "show", show: ev.show, provenance: ev.provenance || "portfolio_fact" });
+      else if (ev.t === "done") meta = ev;
     }
   }
   return beats ? { fallback: !!meta.fallback, agent: true } : null;
