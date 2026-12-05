@@ -2,6 +2,22 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Stage 0)
+
+### Baseline (measured)
+- **Production build:** one JS chunk of **1,339 kB (391 kB gzip)** + 20.6 kB CSS (Vite 4). Over the 500 kB warning: nothing is code-split yet. Models: `me.glb` 2.9 MB + `animations.glb` 1.2 MB (cached 7 days by `netlify.toml`).
+- Load time, FPS and RAM on a real laptop and phone: **still to measure** (headless SwiftShader numbers are meaningless for FPS).
+
+### Tests
+- **Smoke tests live in `tests/`, not `Frontend/`,** so the Netlify build and its lockfiles stay untouched. `cd tests && npm install && npx playwright install chromium && npm test` builds the site, serves it with `vite preview` and runs 3 tests × 2 devices (desktop, Pixel 7): page loads with no errors, a local answer needs no server, a server failure gives a friendly reply. 6/6 passed on 5 Dec 2026.
+- `vite preview` has no `/api/ask`, so tests mock it with `page.route`. Analytics is already off on localhost (`trackingOff`).
+
+### Security
+- `/api/ask` used to accept requests from **any** `*.netlify.app` site. Now only this site, its own deploy previews/branch deploys (`*--<site>.netlify.app`) and localhost (`allowedOrigin`, tested with 8 cases).
+
+### Housekeeping found
+- `@react-three/xr` is installed but never imported; `public/models/rpm.fbx` is never loaded; `Frontend/` has both `pnpm-lock.yaml` and `yarn.lock`; fonts come from Google Fonts at runtime. All listed in [REGISTER.md](REGISTER.md).
+
 ## 2026-10-31
 
 ### Architecture

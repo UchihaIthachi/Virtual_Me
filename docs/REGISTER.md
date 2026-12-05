@@ -1,0 +1,61 @@
+# Dependency, model and service register
+
+Stage 0 deliverable. Everything Virtual Me depends on, what it costs, its licence and what happens when it goes away. **Review every quarter** and before each release (free tiers change: two providers disappeared in 2026).
+
+Status: ✔ checked on the date shown · ❓ to check · ⚠️ action needed. Last full review: **5 Dec 2026**.
+
+## Services (things that can run out or change terms)
+
+| Service | Used for | Cost / quota | Data use | If it disappears | Status |
+|---|---|---|---|---|---|
+| Netlify (hosting + `/api/ask`) | Site, function | Free plan; if credit-based: 300 credits/month hard limit, production deploy 15, 1 GB bandwidth 20, functions 10 per GB-hour | Request logs | Sites pause until next cycle | ⚠️ Check which plan the account is on (Netlify → Billing) |
+| Portfolio `/api/chat` (harshanalf.netlify.app) | All answers (RAG) | Same Netlify account; 12 req / 10 min per IP, 800/day (in memory) | Questions go to the LLM providers below | Knowledge-pack answers still work | ✔ 5 Dec |
+| Groq | LLM (first choice) | Free: ~30 RPM, ~1,000 RPD, 8k TPM per model | Not used for training (per Groq terms) ❓ re-check | Next provider | ✔ in use |
+| Google Gemini API | LLM | Free tier, rate-limited | **Free-tier prompts may be used to improve Google products** (outside EEA/UK/CH): public portfolio content only | Next provider | ❓ key set? |
+| Mistral | LLM | Experiment/free mode | Opt out of data use in the console | Next provider | ❓ key set? |
+| OpenRouter `:free` | LLM | 50 req/day (1,000 with a one-time $10 top-up) | Varies by model | Knowledge pack | ✔ in use |
+| ~~Cerebras~~ | — | Free tier ended 21 Jul 2026 ($5 one-time trial) | — | — | ✔ removed from portfolio chat (Dec 2026) |
+| ~~GitHub Models~~ | — | Retired 30 Jul 2026 | — | — | ✔ removed from portfolio chat (Dec 2026) |
+| Google Fonts (Poppins, Work Sans) | UI fonts | Free | Visitor IP goes to Google on page load | System fonts | ⚠️ Self-host the two fonts (privacy + one fewer runtime fetch) |
+| Web Speech (browser) | Voice + mic | Free | Chrome sends mic audio to Google for recognition | Text chat | ✔ |
+| Planned: Tavily, Jina Reader | Research (Stage 5) | Tavily 1,000 credits/month; Jina free key | Queries leave the site | Research off | ❓ when Stage 5 starts |
+| Planned: Hugging Face / jsDelivr CDN | Kokoro model files (Stage 1) | Free | File downloads only | Web Speech voice | ❓ Stage 1 |
+
+## Code libraries (Frontend)
+
+| Package | Version | Licence | Note |
+|---|---|---|---|
+| react, react-dom | 18.2 | MIT | |
+| three | 0.153.0 | MIT | LAM renderer reportedly needs ≥ 0.160 (Stage 4 only) |
+| @react-three/fiber | 8.13.3 | MIT | |
+| @react-three/drei | 9.75.0 | MIT | |
+| leva | 0.9.x | MIT | Debug controls (`<Leva hidden />`) |
+| @react-three/xr | 5.7.x | MIT | ⚠️ **Not imported anywhere**: remove when the lockfiles are next regenerated |
+| vite | 4.x | MIT | Old major; upgrade with the three upgrade |
+| tailwindcss, postcss, autoprefixer | 3.x / 8.x / 10.x | MIT | |
+| Draco decoder (`public/draco/`) | — | Apache-2.0 | Self-hosted |
+| Simple Icons paths (`lib/logos.js`) | — | CC0-1.0 | |
+| @playwright/test (`tests/`, dev only) | 1.63.0 | Apache-2.0 | Not part of the site build |
+
+⚠️ `Frontend/` has **both** `pnpm-lock.yaml` and `yarn.lock`. Netlify picks one package manager; keep one lockfile to avoid surprises (decide in Stage 0).
+
+## Models and assets
+
+| Asset | Source | Licence / terms | Public portfolio OK? | Status |
+|---|---|---|---|---|
+| `public/models/me.glb` (2.9 MB, 15 visemes + 52 ARKit) | Ready Player Me (service closed 31 Jan 2026) | RPM avatar terms at creation time | Exported file keeps working; personal non-commercial use | ❓ Keep a copy of the terms if available |
+| `public/models/animations.glb` (1.2 MB, 7 clips) | Original hotel-assistant project | Unknown origin (RPM or Mixamo style clips) | ❓ | ❓ Find the source; replace with Mixamo/CC0 clips if unknown |
+| `public/models/rpm.fbx` (2.1 MB) | RPM | — | — | ⚠️ Not loaded by the code → remove from the site |
+| Planned: Kokoro-82M (HeadTTS) | onnx-community | Apache-2.0 model, MIT HeadTTS | Yes | Stage 1; set dtype q8/fp16 |
+| Planned: Silero VAD | snakers4 / onnx-community | MIT | Yes | Stage 1 |
+| Planned: laugh clips | To record or CC0 | Must be own recording or CC0 | Yes | Stage 1 |
+| Planned: LAM / FLAME | aigc3d / MPG | Code Apache-2.0; weights licence not stated (reported CC-BY-NC); FLAME 2023 Open CC BY 4.0, other FLAME versions non-commercial | Unclear | Stage 4 gate |
+| Planned: Chatterbox (only if a cloned voice ever ships) | Resemble AI | MIT (reported) | Yes, with consent + label | Not planned for 2027 |
+
+## Secrets
+
+| Secret | Where | Note |
+|---|---|---|
+| Provider API keys | Portfolio Netlify env only | Never in Virtual Me, never in the browser |
+| `CHAT_PARTNER_TOKEN` | Both sites' Netlify env | Lets the portfolio rate-limit per visitor |
+| Old ElevenLabs / Google keys | Were committed in the old `Backend/` | Must stay revoked (LEARNINGS) |
