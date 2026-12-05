@@ -4,6 +4,7 @@ const ndjson = (lines) => lines.map((l) => JSON.stringify(l)).join('\n') + '\n'
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/track', (r) => r.fulfill({ status: 204, body: '' }))
+  await page.addInitScript(() => sessionStorage.setItem('vm.intro', '1')) // skip the welcome card
 })
 
 test('streamed answer: every sentence is shown, in order', async ({ page }) => {
@@ -49,6 +50,10 @@ test('asking again interrupts: the old answer never finishes', async ({ page }) 
   await expect(page.getByText(/Hey there!/).first()).toBeVisible()
   await page.waitForTimeout(9000)
   await expect(page.getByText('OLD SECOND SENTENCE')).toHaveCount(0)
+  // the transcript keeps only what was actually said
+  await page.getByRole('button', { name: /^conversation$/i }).first().click()
+  await expect(page.getByText(/long first sentence/).first()).toBeVisible()
+  await expect(page.getByText(/OLD SECOND SENTENCE/)).toHaveCount(0)
 })
 
 test('old JSON server reply still works', async ({ page }) => {

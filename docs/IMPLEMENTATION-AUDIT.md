@@ -29,13 +29,13 @@ Every component in [ROADMAP.md](ROADMAP.md) mapped to the actual code. Checked b
 |---|---|---|---|
 | TTS | EXISTS (Web Speech) | `lib/speech.js` `speak()`, male-voice pick, silent fallback | Kokoro/HeadTTS MISSING (Stage 1) |
 | Lip sync | PARTIAL | `speech.js` text → 15 Oculus visemes, re-synced on `onboundary`, ~14.5 chars/s | Exact visemes come with HeadTTS |
-| Mic input | EXISTS (push-to-talk) | `UI.jsx` Web Speech recognition, Listening state | No VAD, no hands-free |
+| Mic input | EXISTS | `UI.jsx` Web Speech recognition; optional voice interrupt via Silero VAD (Dec 2026) | Fully hands-free (no tap at all) not planned |
 | Stop / interrupt | PARTIAL | `useChat.stop()` cancels speech + clears queue; Stop button + **Esc** in `UI.jsx` | No barge-in by voice; no turn IDs |
 | One request at a time | PARTIAL | `useChat` `busy` ref blocks a second ask | Client-side only; no `request_id` |
 | Conversation state machine | PARTIAL | Implicit states: `listening` / `loading` / `message` (Speaking) / Ready in `UI.jsx` | Make explicit with turn IDs; drop stale events (Stage 1) |
 | Reply queue | EXISTS | `useChat` queue with turn IDs (Dec 2026) | — |
 | Captions | EXISTS | `speech.js` `spokenChar()` + `UI.jsx` | — |
-| Echo-cancellation check | MISSING | — | Stage 1 (only needed with hands-free VAD) |
+| Echo-cancellation check | EXISTS | `lib/handsfree.js` reads back `getSettings().echoCancellation` (Dec 2026) | Real-hardware test |
 | Laugh audio | MISSING | `laugh` gesture + expression exist, no sound | Stage 1 |
 
 ## 3. Avatar and scene
@@ -45,7 +45,7 @@ Every component in [ROADMAP.md](ROADMAP.md) mapped to the actual code. Checked b
 | Model + morphs | EXISTS | `public/models/me.glb` (2.9 MB): 15 Oculus visemes + **52 ARKit blendshapes** (LEARNINGS) | The ARKit set also makes the LAM tier-1 mapping easier |
 | Clips | EXISTS | `animations.glb` (1.2 MB): 7 clips | More clips Stage 1 (optional) |
 | Code gestures | EXISTS | `lib/gestures.js`: nod, shake, shrug, think, bow, wave, laugh, lookAround, lean + talk sway | `point` gesture MISSING (needed for panels, Stage 3) |
-| Expressions | EXISTS | `Avatar.jsx` 14 expressions, damped blending, blinks, winks | Emotion engine (blending several) MISSING |
+| Expressions | EXISTS | `Avatar.jsx` 14 expressions + `lib/emotion.js` blending, micro-expressions, saccades, arousal-based blinks, breathing (Dec 2026) | — |
 | Head follows cursor, tap to poke | EXISTS | `Avatar.jsx` `useFrame`, `onClick` | — |
 | Looks, glasses, views | EXISTS | `lib/looks.js` 5 outfits, `Glasses.jsx`, views face/half/full in `useChat` | — |
 | Scene panels | EXISTS (decoration) | `Holo.jsx` candlestick chart + FIX terminal canvas textures, tech badges | Answer-driven 2D stage panels MISSING (Stage 3) |
@@ -87,8 +87,8 @@ No restructuring of the working app: each step lands in the current folders.
 2. ✅ `ask.mjs`: stream NDJSON deltas + sources through; `useChat` splits into sentences on `[.!?]` + space and queues each sentence.
 3. ✅ (beta, untested on GPU) `lib/voice.js` facade: a `Voice` interface with `WebSpeechVoice` (today's `speech.js`) and `KokoroVoice` (HeadTTS, q8/fp16, WebGPU only, lazy on "Start talking").
 4. ◐ Laugh playback code done (`lib/laugh.js`); recordings still to add. Laugh clips (`public/audio/laugh-*.mp3`) played with the laugh gesture + expression.
-5. Emotion engine in `Avatar.jsx` (weighted blend, decay, saccades, breathing).
-6. ◐ Barge-in by typing / mic tap / Esc done; Silero VAD + echo-cancellation check → hands-free barge-in on desktop; tap/Esc everywhere.
+5. ✅ `lib/emotion.js`: emotion engine in `Avatar.jsx` (weighted blend, decay, saccades, breathing).
+6. ✅ (beta) Barge-in by typing / mic tap / Esc, plus `lib/handsfree.js` Silero VAD + echo-cancellation check → hands-free barge-in on desktop; tap/Esc everywhere.
 
 ### Stage 2 (Mar): Thinking
 `/api/agent` (new function) with provider adapter + budget manager + tool registry (`ask_portfolio`, `show_display`), beat schema validated server-side, provenance check, failure classes; `ask.mjs` stays as the fallback path; agent eval set in `Frontend/tests/eval/`.

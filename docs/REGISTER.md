@@ -46,8 +46,8 @@ Status: ✔ checked on the date shown · ❓ to check · ⚠️ action needed. L
 | `public/models/me.glb` (2.9 MB, 15 visemes + 52 ARKit) | Ready Player Me (service closed 31 Jan 2026) | RPM avatar terms at creation time | Exported file keeps working; personal non-commercial use | ❓ Keep a copy of the terms if available |
 | `public/models/animations.glb` (1.2 MB, 7 clips) | Original hotel-assistant project | Unknown origin (RPM or Mixamo style clips) | ❓ | ❓ Find the source; replace with Mixamo/CC0 clips if unknown |
 | `public/models/rpm.fbx` (2.1 MB) | RPM | — | — | ⚠️ Not loaded by the code → remove from the site |
-| Planned: Kokoro-82M (HeadTTS) | onnx-community | Apache-2.0 model, MIT HeadTTS | Yes | Stage 1; set dtype q8/fp16 |
-| Planned: Silero VAD | snakers4 / onnx-community | MIT | Yes | Stage 1 |
+| Kokoro-82M via HeadTTS 1.4.0 | onnx-community (HF) + jsDelivr, loaded on opt-in | Apache-2.0 model, MIT HeadTTS | Yes | ✔ in use (Natural voice, beta), q8 → fp16 |
+| Silero VAD v5 (in `@ricky0123/vad-web` 0.0.31, ISC) + `onnxruntime-web` 1.22.0 (MIT) | jsDelivr, loaded on opt-in | MIT (model) | Yes | ✔ in use (Interrupt by voice, beta) |
 | Planned: laugh clips | To record or CC0 | Must be own recording or CC0 | Yes | Stage 1 |
 | Planned: LAM / FLAME | aigc3d / MPG | Code Apache-2.0; weights licence not stated (reported CC-BY-NC); FLAME 2023 Open CC BY 4.0, other FLAME versions non-commercial | Unclear | Stage 4 gate |
 | Planned: Chatterbox (only if a cloned voice ever ships) | Resemble AI | MIT (reported) | Yes, with consent + label | Not planned for 2027 |
