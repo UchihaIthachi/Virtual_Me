@@ -1,0 +1,29 @@
+// Run: cd tests && npm install && npx playwright install chromium && npm test
+// Builds Frontend/ and serves it with `vite preview`; /api/ask is not available
+// there, so tests only use answers the browser makes on its own (lib/local.js).
+import { defineConfig, devices } from '@playwright/test'
+
+const PORT = 4173
+
+export default defineConfig({
+  testDir: './specs',
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
+  retries: 0,
+  reporter: [['list']],
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    // software WebGL so the 3D scene renders on machines without a GPU (CI)
+    launchOptions: { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'phone', use: { ...devices['Pixel 7'] } },
+  ],
+  webServer: {
+    command: `npm --prefix ../Frontend run build && npm --prefix ../Frontend run preview -- --host 127.0.0.1 --port ${PORT} --strictPort`,
+    url: `http://127.0.0.1:${PORT}`,
+    timeout: 180_000,
+    reuseExistingServer: !process.env.CI,
+  },
+})
