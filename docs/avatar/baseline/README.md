@@ -49,6 +49,8 @@ Strips to compare: `before/server-achievement-full.jpg` vs `after/…`, and the 
 | Motion | Pops on clip change, foot sliding, trigger delay | **Not measured** | Needs 60 fps capture and the Phase 2 state log |
 | Behaviour | Full-body clips on ordinary answers | 3 of 7 server cases before → 0 of 7 after | Strips + `reactions.spec.js` |
 | Behaviour | Unknown or retired clip names executed | 0 | `unit-avatar-events.spec.js` |
+| Behaviour | Stuck actions / drift after 50 gestures / recovery after 50 interrupts | 0 / 0° / 50 of 50 | `unit-compositor.spec.js` (simulated skeleton, manual clock) |
+| Technical | Console errors at load | 48 → 0 | Clip tracks for missing bones dropped (Phase 2) |
 | Behaviour | Right reaction on the 40-input set | **Not measured** | Set is built in Phase 2 |
 | Visual | Likeness, materials, lighting | **Not rated** | Your rating; Phase 4 and 7 |
 

@@ -2,6 +2,23 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Avatar plan, Phase 2: action list, compositor, motion tests)
+
+- **Action list** (`lib/actions.js`): 14 approved actions, one per code gesture. Each has a priority, the one body part it owns (`head`, `armR`, `armL`, `spine`), length, time limit, fade-out time, cooldown, optional fallback and who may ask for it. `checkAction()` refuses broken definitions.
+- **Compositor** (`lib/compositor.js`, no three.js, manual clock for tests). Frame order in `Avatar.jsx`: clip sets the pose → `begin()` remembers it → gaze → gestures → talk sway → breathing → `end()` clamps the total added rotation per bone (head 35° turn / 20° nod / 12° tilt, spine 22°, shoulders 20°).
+- **Rules:** two actions that own the same part can't run together. Higher priority wins (equal: newer). The loser **fades out** (at least 200 ms) from its current weight, so there is no jump. Different parts run together (pointing + nodding). A refused action tries its fallback once (`yes` → `nodSmall`). There is no queue: simpler, and nothing can pile up.
+- **Life of an action:** accepted → active → done, or cancelled / timedOut with a reason; all logged (`window.__vm.compositor.snapshot()` with `?debug`).
+- **Interrupt:** a new turn (asking again, Stop, any button) fades everything out within 300 ms. **Thinking** is a held action: it starts only after 1.5 s of waiting, holds, and finishes its pose when the answer starts. **Point** is cancelled if the panel closes.
+- **Tab sleep:** actions run on the wall clock, so after a sleep they are simply over. Nothing is replayed.
+- **Gaze** gives way: while a head gesture runs, cursor-following drops to half, so a nod stays readable.
+- **Clip changes** blend from the current pose (0.25 s into a clip, 0.5 s back to idle) and a clip that is still playing is never restarted. First load has no fade (no T-pose blend).
+- **Cooldowns moved** from `avatarEvents.js` to the action list (`nodSmall` 5 s, `yes` 3 min; buttons skip them).
+- **Bug fixed: `npm run dev` crashed** since the Stage 4 merge. Vite's dev server scans every HTML file in `Frontend/`, found `face-lab.html`, and failed on its renderer (needs a newer three). `vite.config.js` now scans `index.html` only. Production builds were never affected.
+- **Bug fixed: 48 console errors at load.** The clip file has tracks for 15 end-bones and the Armature wrapper that are not in the rendered skeleton ("PropertyBinding: node not found"). Those tracks are now dropped when the clips load; they never moved anything.
+- **Not done on purpose:** no hips lock. Scaling the idle clip's hip sway without leg IK would make the feet slide. The face-view framing problem is better solved by a camera that follows the head (Phase 3).
+- **Checked in dev mode too** (React StrictMode mounts twice): the compositor accepts requests after the second mount (`resume()`), zero console errors.
+- Tests: `unit-compositor.spec.js` (16: conflicts, fallback, cooldown, cancel mid-fade, 50 interrupts, rapid triggers, 200 random steps, held action, drift after 50 gestures, clamps, tab sleep, dispose) + 3 new in `reactions.spec.js`: suite **135 passed, 3 skipped** (button tests run on desktop only).
+
 ## 2026-12-05 (Avatar plan, Phase 0 + 1: baseline and natural reactions)
 
 - Plan: [AVATAR-PLAN.md](AVATAR-PLAN.md). Results and limits: [avatar/baseline/README.md](avatar/baseline/README.md).

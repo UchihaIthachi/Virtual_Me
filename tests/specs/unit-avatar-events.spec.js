@@ -71,15 +71,6 @@ test('a big happy reaction is contained and at most once per 3 minutes', () => {
   expect(n.normalise({ facialExpression: 'proud', size: 'big' }).size).toBe('big')
 })
 
-test('it does not nod on every sentence', () => {
-  const n = fresh()
-  expect(n.normalise({ facialExpression: 'confident', gesture: 'nod' }).gesture).toBe('nodSmall')
-  n.wait(1500)
-  expect(n.normalise({ facialExpression: 'confident', gesture: 'nod' }).gesture).toBeNull()
-  n.wait(6000)
-  expect(n.normalise({ facialExpression: 'confident', gesture: 'nod' }).gesture).toBe('nodSmall')
-})
-
 test('unknown gestures are dropped, never guessed', () => {
   const { normalise, notes } = fresh()
   expect(normalise({ gesture: 'backflip' }).gesture).toBeNull()
