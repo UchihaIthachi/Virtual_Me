@@ -45,6 +45,7 @@ export function createCompositor({ actions = ACTIONS, now = () => performance.no
   const base = BONES.map(() => ({ x: 0, y: 0, z: 0 }))
   const before = BONES.map(() => ({ x: 0, y: 0, z: 0 }))
   let disposed = false
+  let reduced = false // the visitor asked for reduced motion: no gestures at all
 
   const note = (id, event, reason) => {
     log.push({ t: Math.round(now()), id, event, ...(reason ? { reason } : {}) })
@@ -72,6 +73,10 @@ export function createCompositor({ actions = ACTIONS, now = () => performance.no
   /** Ask for an action. Returns { ok, id, reason? }. Never throws. */
   function request(id, { source = 'server', scale = 1, _fallback = false } = {}) {
     if (disposed) return { ok: false, id, reason: 'disposed' }
+    if (reduced) {
+      note(id, 'rejected', 'reduced motion')
+      return { ok: false, id, reason: 'reduced motion' }
+    }
     const t = now()
     const def = actions[id]
     const refuse = (reason) => {
@@ -188,6 +193,12 @@ export function createCompositor({ actions = ACTIONS, now = () => performance.no
     note('*', 'disposed')
   }
 
+  /** Reduced-motion setting: running actions fade out, new ones are refused. */
+  function setReducedMotion(on) {
+    reduced = !!on
+    if (reduced) for (const a of active) exit(a, 'reduced motion')
+  }
+
   /** The avatar is mounted (again): accept requests. */
   function resume() {
     disposed = false
@@ -196,5 +207,5 @@ export function createCompositor({ actions = ACTIONS, now = () => performance.no
   /** Read-only view for tests and ?debug. */
   const snapshot = () => ({ active: active.map((a) => ({ id: a.id, state: a.state, weight: +weightOf(a, now()).toFixed(3), source: a.source })), log: log.slice(-40) })
 
-  return { request, release, cancel, interrupt, update, begin, applyActions, end, owns, dispose, resume, snapshot, log }
+  return { request, release, cancel, interrupt, update, begin, applyActions, end, owns, dispose, resume, setReducedMotion, snapshot, log }
 }

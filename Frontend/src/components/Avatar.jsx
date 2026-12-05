@@ -9,7 +9,9 @@ import { VISEMES, currentViseme, isMuted, isSpeaking } from '../lib/voice'
 import { playLaugh } from '../lib/laugh'
 import { createNormaliser } from '../lib/avatarEvents'
 import { createCompositor } from '../lib/compositor'
-import { currentTurn } from '../lib/conversation'
+import { detectCapabilities } from '../lib/capabilities'
+import { currentTurn, isListening } from '../lib/conversation'
+import { createGaze, createWeightShift } from '../lib/gaze'
 import { GESTURES, talkSway } from '../lib/gestures'
 import { breath, createEmotionEngine } from '../lib/emotion'
 import { MOUTH, REST, facialExpressions } from '../lib/expressions'
@@ -30,7 +32,6 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   const MORPH_KEYS = useMemo(() => Object.keys(nodes.EyeLeft.morphTargetDictionary).concat(Object.keys(nodes.Wolf3D_Head.morphTargetDictionary)).filter((k, i, a) => a.indexOf(k) === i), [nodes])
 
   const { message, loading, poke, look: lookId, glasses, display, stageFull } = useChat()
-  const look = useRef({ x: 0, y: 0 })
 
   // outfit / style: recolor the model's own materials (keeps folds and shading)
   const originals = useMemo(() => ({ top: materials.Wolf3D_Outfit_Top.map }), [materials])
@@ -60,14 +61,23 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   // ?debug in the URL exposes gestures for tuning from the console
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('debug')) {
-      window.__vm = { GESTURES, nodes, play: (name) => comp.request(name, { source: 'button' }), reaction: () => reaction.current, notes: events.notes, compositor: comp, state: () => convo.current }
+      window.__vm = { GESTURES, nodes, play: (name) => comp.request(name, { source: 'button' }), reaction: () => reaction.current, notes: events.notes, compositor: comp, state: () => convo.current, gaze }
     }
   }, [])
   const talk = useRef(0)
   const thinkTimer = useRef(null)
   const gazeShare = useRef(1)
-  // one value for "what is he doing": idle · thinking · speaking (listening comes with Phase 3)
+  // one value for "what is he doing": idle · listening · thinking · speaking
   const convo = useRef('idle')
+  // where he looks (viewer, panel, away while thinking, short glances) and a slow posture shift
+  const gaze = useMemo(() => createGaze(), [])
+  const shift = useMemo(() => createWeightShift(), [])
+  const lean = useRef(0)
+  const lastPointer = useRef({ x: 0, y: 0 })
+  // "reduce motion" in the system settings: only blinks, breathing and lip sync stay
+  const caps = useMemo(() => detectCapabilities(), [])
+  const calm = caps.reducedMotion
+  useEffect(() => comp.setReducedMotion(calm), [comp, calm])
   // a new turn (the visitor asked again, pressed Stop or a button): whatever was
   // still playing from the old turn fades out quickly
   const turnSeen = useRef(currentTurn())
@@ -89,6 +99,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     const ev = events.normalise(message)
     reaction.current = { ...ev, clipPlaying: ev.clip && animations.find((a) => a.name === ev.clip) ? ev.clip : 'idle' }
     // a full-body clip only for button easter eggs; emotions never force one
+    if (calm) reaction.current.clipPlaying = 'idle' // no jumps with reduced motion
     setAnimation(reaction.current.clipPlaying)
     strength.current = ev.strength
     setFacialExpression(ev.emotion)
@@ -103,6 +114,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     // a new sentence: eyebrows lift a little and the eyes come back to the viewer
     emo.browFlash()
     emo.lookAtViewer()
+    gaze.lookAtViewer()
     if (ev.wink) {
       setWinkLeft(true)
       setTimeout(() => setWinkLeft(false), 450)
@@ -113,7 +125,10 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   const lastPanel = useRef(null)
   useEffect(() => {
     const key = display ? `${display.type}:${display.title}` : null
-    if (key && key !== lastPanel.current && !stageFull) comp.request('point', { source: 'avatar' })
+    if (key && key !== lastPanel.current && !stageFull) {
+      comp.request('point', { source: 'avatar' })
+      gaze.lookAtPanel()
+    }
     if (!key) comp.cancel('point', 'target-gone') // the panel closed while he was pointing at it
     lastPanel.current = key
   }, [display, stageFull])
@@ -218,30 +233,44 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     // below ADDS to it, in this order, and comp.end() clamps the total per bone.
     if (!setupMode && nodes.Head) {
       const speaking = isSpeaking()
-      const st = speaking ? 'speaking' : loading && !message ? 'thinking' : 'idle'
+      const st = speaking ? 'speaking' : loading && !message ? 'thinking' : isListening() ? 'listening' : 'idle'
       if (st !== convo.current) {
         comp.log.push({ t: Math.round(performance.now()), id: '*', event: 'state', reason: `${convo.current} → ${st}` })
         convo.current = st
+        gaze.setState(st)
       }
       syncTurn()
       comp.update()
       comp.begin(nodes)
+      const dtBody = Math.min(delta, 0.05)
 
-      // 1. gaze: head (and a little of the neck) turns toward the cursor; half as
-      //    much while a head gesture runs, so a nod stays readable
-      gazeShare.current = THREE.MathUtils.lerp(gazeShare.current, comp.owns('head') ? 0.5 : 1, 0.1)
-      const tx = THREE.MathUtils.clamp(state.pointer.x, -1, 1) * 0.45
-      const ty = THREE.MathUtils.clamp(-state.pointer.y, -1, 1) * -0.15
-      look.current.x = THREE.MathUtils.lerp(look.current.x, tx, 0.08)
-      look.current.y = THREE.MathUtils.lerp(look.current.y, ty, 0.08)
-      nodes.Head.rotation.y += look.current.x * gazeShare.current
-      nodes.Head.rotation.x += look.current.y * gazeShare.current
-      if (nodes.Neck) nodes.Neck.rotation.y += look.current.x * 0.35 * gazeShare.current
+      // 1. gaze (lib/gaze.js): looks at the viewer, away while thinking, toward a
+      //    new panel, short glances when idle; the cursor only pulls weakly just
+      //    after it moved, and not on touch screens. Half as much while a head
+      //    gesture runs, so a nod stays readable.
+      const px = state.pointer.x
+      const py = state.pointer.y
+      if (!caps.touch && (Math.abs(px - lastPointer.current.x) > 0.002 || Math.abs(py - lastPointer.current.y) > 0.002)) gaze.pointer(px, py)
+      lastPointer.current.x = px
+      lastPointer.current.y = py
+      const g = gaze.update(dtBody)
+      emo.aim(g.eyeX, g.eyeY) // the eyes arrive first
+      if (!calm) {
+        gazeShare.current = THREE.MathUtils.lerp(gazeShare.current, comp.owns('head') ? 0.5 : 1, 0.1)
+        nodes.Head.rotation.y += g.yaw * gazeShare.current
+        nodes.Head.rotation.x += g.pitch * gazeShare.current
+        if (nodes.Neck) nodes.Neck.rotation.y += g.yaw * 0.35 * gazeShare.current
+        // listening: a slight lean toward the visitor
+        lean.current = THREE.MathUtils.lerp(lean.current, st === 'listening' ? 0.05 : 0, 0.04)
+        if (nodes.Spine1) nodes.Spine1.rotation.x += lean.current
+        // slow posture shift every 5–15 s (spine only: the feet stay where the clip puts them)
+        if (nodes.Spine) nodes.Spine.rotation.z += shift(dtBody)
+      }
 
       // 2. gestures (lib/actions.js), each with its own size and fade
       comp.applyActions(nodes, state.clock.elapsedTime)
       // 3. small natural head movement while talking
-      talk.current = THREE.MathUtils.lerp(talk.current, speaking ? 1 : 0, 0.05)
+      talk.current = THREE.MathUtils.lerp(talk.current, speaking && !calm ? 1 : 0, 0.05)
       talkSway(nodes, state.clock.elapsedTime, talk.current)
       // 4. slow breathing
       if (nodes.Spine) nodes.Spine.rotation.x += breath(state.clock.elapsedTime, emo.arousal)

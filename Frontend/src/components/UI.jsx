@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useChat } from '../hooks/useChat'
 import { canSpeak, disableNaturalVoice, enableNaturalVoice, isMuted, naturalVoiceSupported, naturalVoiceWanted, setMuted, spokenChar, unlockSpeech, voiceEngine } from '../lib/voice'
+import { setListening as setListeningFlag } from '../lib/conversation'
 import { ACTIONS, greetingFor, topicsFor, lockedLine, vmBusy } from '../lib/local'
 import { VIRTUAL_ME_READY } from '../lib/persona'
 import { LOOKS } from '../lib/looks'
@@ -114,6 +115,10 @@ export const UI = ({ hidden }) => {
   const layout = useLayout()
   const [topic, setTopic] = useState('work')
   const [listening, setListening] = useState(false)
+  useEffect(() => {
+    setListeningFlag(listening) // the avatar looks attentive while the mic is open
+    return () => setListeningFlag(false)
+  }, [listening])
   const [intro, setIntro] = useState(() => {
     try {
       return sessionStorage.getItem('vm.intro') !== '1'

@@ -7,3 +7,9 @@ let turn = 0
 export const newTurn = () => ++turn
 export const currentTurn = () => turn
 export const isCurrent = (id) => id === turn
+
+// The mic is open and the visitor is talking (set by the UI, read by the avatar
+// so it can look attentive). Kept here so there is one place for "what is going on".
+let listening = false
+export const setListening = (v) => (listening = !!v)
+export const isListening = () => listening

@@ -2,6 +2,19 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Avatar plan, Phase 3: gaze, idle life, camera follow, reduced motion)
+
+- **Gaze targets** (`lib/gaze.js`, pure): `viewer` (default, listening, each sentence start), `away` (up and to one side while thinking), `panel` (1.6 s when a panel appears), `glance` (a short look aside every 6–14 s when idle). A target is held at least 0.4 s; the eyes go first and the head follows 80 ms later; the head never turns faster than 60°/s.
+- **The cursor no longer steers the head.** It only pulls weakly (30% of before) for 2 s after it moved, and never on touch screens.
+- Eyes: `emotion.js` got `aim(x, y)`; the gaze module's eye offset is added to the existing small eye movements. Once `aim` is used, "eyes up while thinking" comes from the gaze module.
+- **Listening** is now a real state (`conversation.js` `setListening` / `isListening`, set by the mic button): eyes on the viewer, no glances, a slight lean forward (Spine1 +0.05 rad).
+- **Posture shift:** a new small lean of the spine (at most 1.4°) every 5–15 s, on its own rhythm. Spine only, so the feet stay where the clip puts them.
+- **Camera follows the head in close views** (face, bubble, phone-with-panel): `Experience.jsx` moves the camera sideways and up/down by 75% of the head's slow drift from its average position (`setFocalOffset`). Measured first: in face view the idle clip carried the head across **18% of the screen width** (about 19 cm of sway). With the follow on it was 13.5% in the test browser, which runs at 2 frames per second and so lags; at normal frame rates it should be about a quarter of the original. **camera-controls: focal offset +y moves the view down.**
+- **Reduced motion** (system setting): gestures are refused by the compositor, no clip other than idle, no head gaze, sway, lean or posture shift. Blinks, breathing, eyes, face and lip sync stay.
+- Blink and breathing code is unchanged: computed rates (about 18 and 15 per minute) are already inside the targets.
+- **Not done:** nods at the visitor's pauses while listening (needs pause detection from the mic), blinks timed to speech pauses.
+- Tests: `unit-gaze.spec.js` (8) + 2 in `reactions.spec.js` (reduced motion; looks away while waiting, back when the answer arrives): suite **155 passed, 3 skipped**.
+
 ## 2026-12-05 (Avatar plan, Phase 2: action list, compositor, motion tests)
 
 - **Action list** (`lib/actions.js`): 14 approved actions, one per code gesture. Each has a priority, the one body part it owns (`head`, `armR`, `armL`, `spine`), length, time limit, fade-out time, cooldown, optional fallback and who may ask for it. `checkAction()` refuses broken definitions.

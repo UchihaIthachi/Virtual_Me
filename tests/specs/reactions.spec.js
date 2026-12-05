@@ -88,3 +88,33 @@ test('an unknown gesture from the server is refused; the answer is still shown',
   await expect.poll(() => reaction(page)).toMatchObject({ emotion: 'smile', gesture: null })
   expect((await comp(page)).active.length).toBe(0)
 })
+
+// Phase 3: reduced motion and gaze
+test('reduced motion: gestures are refused and Jump stays in place; the answer is still shown', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await ask(page, nd([{ t: 'say', text: 'Hello there.', facialExpression: 'smile', animation: 'idle', gesture: 'wave' }, { t: 'done' }]))
+  await expect(page.getByText('Hello there.').first()).toBeVisible()
+  await expect.poll(() => reaction(page)).toMatchObject({ emotion: 'smile', gesture: null, clipPlaying: 'idle' })
+  expect((await comp(page)).active.length).toBe(0)
+  expect((await comp(page)).log.some((l) => l.reason === 'reduced motion')).toBe(true)
+  expect(await page.evaluate(() => window.__vm.play('jump'))).toMatchObject({ ok: false })
+})
+
+test('while waiting for an answer he looks away; when it arrives he looks back', async ({ page }) => {
+  let release
+  const gate = new Promise((r) => (release = r))
+  await page.route('**/api/ask', async (r) => {
+    await gate
+    await r.fulfill({ status: 200, headers: { 'content-type': 'application/x-ndjson' }, body: nd([{ t: 'say', text: 'Here is the answer.', facialExpression: 'confident', animation: 'idle' }, { t: 'done' }]) })
+  })
+  await page.goto('/?debug')
+  await page.waitForFunction(() => window.__vm?.nodes?.Hips, null, { timeout: 60_000 })
+  const box = page.getByRole('textbox').first()
+  await box.fill('A slow question')
+  await box.press('Enter')
+  await expect.poll(() => page.evaluate(() => window.__vm.state())).toBe('thinking')
+  await expect.poll(() => page.evaluate(() => window.__vm.gaze.target), { timeout: 15_000 }).toBe('away')
+  release()
+  await expect(page.getByText('Here is the answer.').first()).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.__vm.gaze.target), { timeout: 15_000 }).toBe('viewer')
+})
