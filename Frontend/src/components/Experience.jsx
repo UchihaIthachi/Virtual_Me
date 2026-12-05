@@ -4,6 +4,7 @@ import {
   Environment,
   Grid,
   Lightformer,
+  PerformanceMonitor,
   MeshReflectorMaterial,
   Sparkles,
   useGLTF,
@@ -17,9 +18,12 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useChat } from "../hooks/useChat";
+import { detectCapabilities } from "../lib/capabilities";
 import { OLD_LOOK } from "../lib/looks";
+import { createQuality, startTier } from "../lib/quality";
 import { Avatar } from "./Avatar";
 import { Holo } from "./Holo";
 
@@ -98,9 +102,27 @@ const Halo = () => {
   );
 };
 
-// Dark mirror floor: the avatar and screens reflect softly, fading into fog
+// One quality setting for the whole scene (lib/quality.js): starts from what the
+// device probably handles and steps down if the frame rate is too low.
+const quality = createQuality(startTier(detectCapabilities()));
+const useQuality = () => {
+  useSyncExternalStore(quality.subscribe, () => quality.tier);
+  return quality.settings;
+};
+
+// Dark mirror floor: the avatar and screens reflect softly, fading into fog.
+// The mirror draws the scene a second time, so it is the first thing to go on
+// slower devices: they get a plain dark floor.
 const Floor = () => {
   const small = useThree((st) => st.size.width < 700);
+  const q = useQuality();
+  if (!q.mirror)
+    return (
+      <mesh rotation-x={-Math.PI / 2} position-y={0}>
+        <planeGeometry args={[40, 40]} />
+        <meshStandardMaterial color="#0b0d12" roughness={0.85} metalness={0.5} envMapIntensity={0.2} />
+      </mesh>
+    );
   return (
     <mesh rotation-x={-Math.PI / 2} position-y={0}>
       <planeGeometry args={[40, 40]} />
@@ -175,6 +197,46 @@ export const Experience = () => {
   const camera = useThree((st) => st.camera);
   const gl = useThree((st) => st.gl);
   const follow = useRef({ head: null, mean: null, x: 0, y: 0, v: new THREE.Vector3() });
+  // quality step → pixel ratio (mirror and shadows read it where they are drawn)
+  const q = useQuality();
+  const setDpr = useThree((st) => st.setDpr);
+  useEffect(() => {
+    setDpr(Math.min(window.devicePixelRatio || 1, q.dpr));
+  }, [q, setDpr]);
+  // ?debug: numbers for the on-screen readout, and a way to remount the avatar (leak tests)
+  const [gen, setGen] = useState(0);
+  const debug = useMemo(() => new URLSearchParams(window.location.search).has("debug"), []);
+  const perf = useRef({ frames: [], stamps: [] });
+  useEffect(() => {
+    if (!debug) return undefined;
+    gl.info.autoReset = false; // count every pass of a frame (mirror, shadows, main), not only the last
+    window.__vmPerf = { frames: [], fps: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, dpr: 1, tier: "", locked: false };
+    window.__vmQuality = quality;
+    window.__vmRemount = () => setGen((g) => g + 1);
+    return () => {
+      gl.info.autoReset = true;
+    };
+  }, [debug, gl]);
+  useFrame((_, delta) => {
+    if (!debug || !window.__vmPerf) return;
+    const p = window.__vmPerf;
+    const now = performance.now();
+    // the totals of the frame that was just drawn, then start counting the next one
+    p.calls = gl.info.render.calls;
+    p.triangles = gl.info.render.triangles;
+    gl.info.reset();
+    p.geometries = gl.info.memory.geometries;
+    p.textures = gl.info.memory.textures;
+    p.dpr = +gl.getPixelRatio().toFixed(2);
+    p.tier = quality.settings.name;
+    p.locked = quality.locked;
+    p.frames.push(delta * 1000);
+    if (p.frames.length > 120) p.frames.shift();
+    const st = perf.current.stamps;
+    st.push(now);
+    while (st.length && now - st[0] > 1000) st.shift();
+    p.fps = st.length;
+  }, -1);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("debug")) window.__vmCam = { camera, follow: follow.current, gl };
   }, [camera, gl]);
@@ -211,6 +273,9 @@ export const Experience = () => {
 
   return (
     <>
+      {/* measured frame rate: under about 32 fps step the quality down, above 55 step back up;
+          after flipping 3 times stay on the lower step */}
+      <PerformanceMonitor ms={300} iterations={8} flipflops={3} bounds={(hz) => [32, hz > 100 ? 90 : 55]} onDecline={quality.decline} onIncline={quality.incline} onFallback={quality.fallback} />
       <CameraControls ref={cameraControls} minDistance={0.8} maxDistance={7} maxPolarAngle={Math.PI / 2 - 0.05} />
       {/* local lights instead of a downloaded HDR (no third-party fetch, works offline) */}
       {/* A small studio made of light panels, drawn once into a reflection map: it
@@ -231,7 +296,7 @@ export const Experience = () => {
       )}
       <ambientLight intensity={OLD_LOOK ? 0.5 : 0.3} />
       <hemisphereLight args={["#e0f2fe", "#0f172a", OLD_LOOK ? 0.85 : 0.6]} />
-      <directionalLight position={[2.5, 4, 3]} intensity={1.7} castShadow />
+      <directionalLight position={[2.5, 4, 3]} intensity={1.7} castShadow={q.shadows} />
       {/* cool and warm rims for a studio look */}
       <spotLight position={[-2.5, 3, -2]} angle={0.6} penumbra={0.9} intensity={2.2} color="#f1f5f9" />
       <spotLight position={[2.5, 3, -2]} angle={0.6} penumbra={0.9} intensity={1.6} color="#34d399" />
@@ -256,7 +321,7 @@ export const Experience = () => {
       <Sparkles count={24} scale={[4, 3, 2.5]} position={[0, 1.5, -0.8]} size={1.3} speed={0.2} opacity={0.35} color="#f8fafc" />
       <Stage />
       {/* key: a new persona mounts its own model cleanly */}
-      <Avatar key={P.id} model={P.model} />
+      <Avatar key={`${P.id}-${gen}`} model={P.model} />
       <Holo />
       <ContactShadows opacity={0.7} blur={2.4} far={2} />
     </>

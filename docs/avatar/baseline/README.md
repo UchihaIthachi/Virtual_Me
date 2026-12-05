@@ -41,7 +41,10 @@ Strips to compare: `before/server-achievement-full.jpg` vs `after/…`, and the 
 | Technical | Bones | 67 (clip file has 82) | File |
 | Technical | Face shapes | 67, present on all four face meshes, none missing | Recorder |
 | Technical | Textures | 16 images, largest 1024 px | File |
-| Technical | Frame rate, memory, draw calls, load time | **Not measured** | Needs your laptop and phone (Phase 6 adds an on-screen readout) |
+| Technical | Frame rate, draw calls, load time | **Not measured on real devices** | Open the site with `?debug` on your laptop and phone and read the box in the corner |
+| Technical | Geometries / textures after 6 busy minutes | 39 / 29, unchanged | Soak test, cloud test browser |
+| Technical | Geometries after 20 avatar remounts | 39 → 139 before, 39 → 39 after the fix | Soak test (glasses were never disposed) |
+| Technical | JS heap over 6 busy minutes | 25.7 → 26.7 MB, flat from minute 3 | Soak test; too short for the growth rule |
 | Motion | Blink rate | about 14–16 per minute | Rough (low frame rate); target 10–25 |
 | Motion | Spine cycles in idle | about 17 per minute | Rough; includes the idle clip's own sway; target for breathing 12–20 |
 | Motion | Fastest head turn on an ordinary answer | 54–127 °/s before → 15–19 °/s after | Recorder, same inputs |

@@ -6,7 +6,8 @@
   "scripts": {
     "test": "playwright test",
     "test:headed": "playwright test --headed",
-    "baseline": "playwright test --config baseline.config.js"
+    "baseline": "playwright test --config baseline.config.js baseline.spec",
+    "soak": "playwright test --config baseline.config.js soak"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"
