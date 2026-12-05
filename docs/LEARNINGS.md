@@ -2,6 +2,15 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Avatar plan, Phase 7 prepared: model decision)
+
+- Guide: [avatar/MODEL-DECISION.md](avatar/MODEL-DECISION.md). The decision waits for your photos and ratings; nothing was replaced.
+- **Likeness page** (`Frontend/likeness.html`, dev only, not in the production build): loads any GLB (the current model by default, or a MetaPerson / MPFB2 / Avaturn export), renders it from front, three-quarter (35°) and side with the same neutral light and a 25° portrait lens, next to up to three photos you pick. Overlay slider, 1–5 ratings per feature, a blind A/B mode, results copied as JSON. Photos stay in the browser tab; nothing is uploaded or written to disk.
+- It uses plain three.js, not the app, so a candidate model does not need the app's bone or mesh names. The head is found from a bone named "Head" (or "mixamorig:Head"), else the top 13% of the model.
+- It shows each file's own colours: the current model's file has brown hair (the site recolours it), so judge shape more than colour.
+- **Options re-checked 5 Dec 2026:** MetaPerson's first avatar and export are free, but its page does not say whether a personal site may use it (commercial integration needs a paid plan). MPFB2 2.0.17 was released 22 Jul 2026 (CC0 assets). Avaturn: production needs PRO ($800/month); current status not confirmed by Avaturn itself.
+- Rule proposed: keep the current model if your overall rating is 3 of 5 or more, or if a candidate does not win at least 2 of 3 blind rounds.
+
 ## 2026-12-05 (Avatar plan, Phase 6: speed and stability)
 
 - **Adaptive quality** (`lib/quality.js` + drei `PerformanceMonitor` in `Experience.jsx`). Three steps: **high** (pixel ratio up to 2, mirror floor, shadows) → **medium** (1.5, plain floor) → **low** (1, no cast shadows). Phones and small machines (touch, ≤ 4 GB or ≤ 4 cores) start on medium; others on high. Under about 32 fps it steps down, above 55 back up, never above where it started; after flipping 3 times it stays on the lower step. Face textures and face animation are never reduced.
