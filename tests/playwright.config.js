@@ -21,7 +21,8 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
-    command: `npm --prefix ../Frontend run build && npm --prefix ../Frontend run preview -- --host 127.0.0.1 --port ${PORT} --strictPort`,
+    // installs Frontend deps the first time (vite lives there), then builds and serves
+    command: `(test -d ../Frontend/node_modules || npm --prefix ../Frontend install --no-audit --no-fund) && npm --prefix ../Frontend run build && npm --prefix ../Frontend run preview -- --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: `http://127.0.0.1:${PORT}`,
     timeout: 180_000,
     reuseExistingServer: !process.env.CI,
