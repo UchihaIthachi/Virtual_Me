@@ -89,7 +89,6 @@ export const ChatProvider = ({ children }) => {
     setLog((l) => [...l, { role: 'user', content: q }])
     const ac = new AbortController()
     request.current = ac
-    const spoken = [] // sentences of this answer, logged as ONE assistant message
     try {
       const res = await fetch(API, {
         method: 'POST',
@@ -101,9 +100,8 @@ export const ChatProvider = ({ children }) => {
       const onLine = (ev) => {
         if (ev?.t === 'say' && ev.text) {
           if (isCurrent(turn)) setLoading(false) // first sentence: stop "thinking", start talking
-          spoken.push(ev.text)
           const { t, ...m } = ev
-          say(m, { record: false, turn })
+          say({ ...m, logPart: true }, { record: false, turn })
         }
       }
       if ((res.headers.get('content-type') || '').includes('ndjson') && res.body) {
@@ -135,11 +133,9 @@ export const ChatProvider = ({ children }) => {
       if (err?.name !== 'AbortError' && isCurrent(turn)) {
         track('vm_error', { label: `ask failed: ${String(err?.message || err).slice(0, 80)}` })
         const sorry = "Sorry, I can't reach my brain right now. Please try again."
-        spoken.push(sorry)
-        say({ text: sorry, facialExpression: 'sad', animation: 'idle' }, { record: false, turn })
+        say({ text: sorry, facialExpression: 'sad', animation: 'idle', logPart: true }, { record: false, turn })
       }
     } finally {
-      if (spoken.length) setLog((l) => [...l, { role: 'assistant', content: spoken.join(' ') }])
       if (isCurrent(turn)) {
         setLoading(false)
         busy.current = false
@@ -167,6 +163,15 @@ export const ChatProvider = ({ children }) => {
       return
     }
     setMessage(next)
+    // the transcript only gets sentences that were actually spoken: an answer cut
+    // off by a new question keeps just its spoken part (one entry per answer)
+    if (next.logPart) {
+      setLog((l) => {
+        const last = l[l.length - 1]
+        if (last?.role === 'assistant' && last.turn === next.turn) return [...l.slice(0, -1), { ...last, content: `${last.content} ${next.text}` }]
+        return [...l, { role: 'assistant', content: next.text, turn: next.turn }]
+      })
+    }
     speak(next.text).then(() => {
       if (!isCurrent(next.turn)) return
       setQueue((qq) => (qq[0] === next ? qq.slice(1) : qq))

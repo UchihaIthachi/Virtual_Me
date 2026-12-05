@@ -6,6 +6,7 @@ import { VIRTUAL_ME_READY } from '../lib/persona'
 import { LOOKS } from '../lib/looks'
 import * as Ic from './Icons'
 import { track } from '../lib/track'
+import { disableHandsFree, enableHandsFree, handsFreeSupported, setHandsFreeActive } from '../lib/handsfree'
 
 const LINKS = [
   { href: 'https://github.com/UchihaIthachi', label: 'GitHub', Icon: Ic.Github },
@@ -126,6 +127,27 @@ export const UI = ({ hidden }) => {
       track('vm_voice', { label: `Natural voice failed: ${String(err?.message || err).slice(0, 60)}` })
     }
   }, [])
+  // interrupt by voice: 'off' | 'loading' | 'on' | 'noecho' | 'failed'
+  const [handsFree, setHandsFree] = useState('off')
+  const listenRef = useRef(null)
+  const toggleHandsFree = useCallback(async () => {
+    if (handsFree === 'on') {
+      await disableHandsFree()
+      setHandsFree('off')
+      track('vm_voice', { label: 'Voice interrupt off' })
+      return
+    }
+    if (handsFree === 'loading') return
+    setHandsFree('loading')
+    try {
+      const r = await enableHandsFree(() => listenRef.current?.(true))
+      setHandsFree(r.ok ? 'on' : 'noecho')
+      track('vm_voice', { label: r.ok ? 'Voice interrupt on' : 'Voice interrupt: no echo cancellation' })
+    } catch (err) {
+      setHandsFree('failed')
+      track('vm_voice', { label: `Voice interrupt failed: ${String(err?.message || err).slice(0, 60)}` })
+    }
+  }, [handsFree])
   // turned on in an earlier visit: load it again in the background
   useEffect(() => {
     if (naturalVoiceSupported() && naturalVoiceWanted() && voiceEngine() !== 'kokoro') turnNaturalOn()
@@ -196,6 +218,14 @@ export const UI = ({ hidden }) => {
     setListening(true)
     rec.start()
   }
+  listenRef.current = (byVoice) => {
+    if (byVoice) track('vm_voice', { label: 'Interrupted by voice' })
+    listen()
+  }
+  // the voice detector only runs while the avatar is talking
+  useEffect(() => {
+    setHandsFreeActive(handsFree === 'on' && !!message && !listening)
+  }, [handsFree, message, listening])
 
   // what this browser can do with voice (once per visit)
   useEffect(() => {
@@ -469,6 +499,29 @@ export const UI = ({ hidden }) => {
                 </span>
                 <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${natural === 'on' ? 'bg-emerald-400' : natural === 'loading' ? 'bg-amber-400/70' : 'bg-white/20'}`}>
                   <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${natural === 'on' ? 'left-[18px]' : 'left-0.5'}`} />
+                </span>
+              </button>
+            )}
+            {Recognition && handsFreeSupported() && !compact && (
+              <button
+                onClick={toggleHandsFree}
+                className='mt-2 flex w-full items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-left text-sm transition hover:bg-white/10'
+                title='While I talk, just start speaking: I stop and listen. Uses your microphone; nothing is recorded.'
+              >
+                <span className='flex flex-col'>
+                  <span>Interrupt by voice <span className='text-[10px] uppercase tracking-wider text-emerald-300/80'>beta</span></span>
+                  <span className='text-[11px] text-white/50'>
+                    {handsFree === 'loading'
+                      ? 'Starting the microphone…'
+                      : handsFree === 'noecho'
+                        ? 'No echo cancellation here: use headphones, or tap the mic / Esc'
+                        : handsFree === 'failed'
+                          ? "Couldn't start here; tap the mic or press Esc instead"
+                          : 'Talk over me and I stop to listen'}
+                  </span>
+                </span>
+                <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${handsFree === 'on' ? 'bg-emerald-400' : handsFree === 'loading' ? 'bg-amber-400/70' : 'bg-white/20'}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${handsFree === 'on' ? 'left-[18px]' : 'left-0.5'}`} />
                 </span>
               </button>
             )}

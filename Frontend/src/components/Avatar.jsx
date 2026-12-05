@@ -8,6 +8,7 @@ import { useChat } from '../hooks/useChat'
 import { VISEMES, currentViseme, isMuted, isSpeaking } from '../lib/voice'
 import { playLaugh } from '../lib/laugh'
 import { GESTURES, talkSway } from '../lib/gestures'
+import { breath, createEmotionEngine } from '../lib/emotion'
 import { LOOKS, SKIN } from '../lib/looks'
 import { useGlasses } from './Glasses'
 
@@ -218,6 +219,9 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
       gesture.current = { name: message.gesture, start: performance.now() }
       if (message.gesture === 'laugh') playLaugh({ muted: isMuted() })
     }
+    // a new sentence: eyebrows lift a little and the eyes come back to the viewer
+    emo.browFlash()
+    emo.lookAtViewer()
     if (message.wink) {
       setWinkLeft(true)
       setTimeout(() => setWinkLeft(false), 450)
@@ -257,6 +261,10 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   const [winkLeft, setWinkLeft] = useState(false)
   const [winkRight, setWinkRight] = useState(false)
   const [facialExpression, setFacialExpression] = useState('')
+  // blended expressions, micro-expressions and eye movement (lib/emotion.js)
+  const emo = useMemo(() => createEmotionEngine(facialExpressions, REST), [])
+  useEffect(() => emo.set(facialExpression), [facialExpression, emo])
+  const wasSpeaking = useRef(false)
 
   // every mesh with morph targets, found once (not on every frame)
   const morphMeshes = useMemo(() => {
@@ -310,6 +318,8 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
       // small natural head movement while talking
       talk.current = THREE.MathUtils.lerp(talk.current, isSpeaking() ? 1 : 0, 0.05)
       talkSway(nodes, state.clock.elapsedTime, talk.current)
+      // slow breathing (Spine is animated by every clip, so the offset never builds up)
+      if (nodes.Spine) nodes.Spine.rotation.x += breath(state.clock.elapsedTime, emo.arousal)
     }
 
     if (setupMode) return
@@ -318,7 +328,9 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     // eased toward its target so faces blend instead of snapping.
     const dt = Math.min(delta, 0.05)
     const speaking = isSpeaking()
-    const mapping = facialExpressions[facialExpression] || REST
+    if (wasSpeaking.current && !speaking) emo.halfSmile() // a small smile when a sentence ends
+    wasSpeaking.current = speaking
+    emo.update(dt, speaking)
     const viseme = currentViseme()
     for (const key of MORPH_KEYS) {
       if (key === 'eyeBlinkLeft' || key === 'eyeBlinkRight') continue
@@ -327,7 +339,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
         dampMorph(key, key === viseme ? 0.7 : 0, key === viseme ? 22 : 14, dt)
         continue
       }
-      let target = mapping[key] || 0
+      let target = emo.value(key)
       // while talking, the lips belong to the voice: soften the expression's mouth
       if (speaking && MOUTH.test(key)) target *= 0.35
       dampMorph(key, target, 5, dt)
@@ -414,7 +426,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
           setBlink(false)
           nextBlink()
         }, 200)
-      }, THREE.MathUtils.randInt(1000, 5000))
+      }, emo.blinkDelay()) // calmer face blinks less, an excited one more
     }
     nextBlink()
     return () => clearTimeout(blinkTimeout)

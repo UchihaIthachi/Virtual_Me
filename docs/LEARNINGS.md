@@ -2,6 +2,30 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Stage 1, second part)
+
+### Interrupt by voice (beta, opt-in)
+- `lib/handsfree.js`: Silero VAD v5 via `@ricky0123/vad-web` 0.0.31 + `onnxruntime-web` 1.22.0, both from jsDelivr, loaded only when the visitor turns on **Interrupt by voice** (Style panel, desktop with mic). Thresholds stricter than default (0.75 / 0.6, ≥ 250 ms speech) so a cough doesn't interrupt.
+- **Echo check:** the mic is opened with `echoCancellation: true` and we read back `getSettings().echoCancellation`; if the browser didn't apply it, voice interrupt stays off and the panel says "use headphones, or tap the mic / Esc".
+- The detector only runs **while the avatar is talking** (not while listening or idle). When it hears the visitor: stop the current turn and start the mic (Web Speech) to take the question. The first fraction of a second of what they said can be lost; they usually just keep talking.
+- `MicVAD.new` resolves even when its audio worklet fails to load; check `vad.errored` and treat that as a failure.
+- **Tested end to end** in headless Chromium with a fake mic playing an espeak recording: the model loads, detects speech, and the avatar stops mid-sentence. Playwright can't intercept an **audio worklet** request, so that test serves the CDN files from a local CORS server (`window.__VM_ASSETS` override) and is not in the repo's default suite.
+- Not tested yet on a real laptop with speakers (echo is the real risk).
+
+### Livelier face (`lib/emotion.js`)
+- **Blended expressions:** a new expression rises to full, settles to ~0.6 while talking and ~0.3 after; the old one fades out instead of snapping. Several can be active at once.
+- **Arousal** per expression (laugh/surprised high, sad low) sets the **blink rate** and how busy the eyes are.
+- **Micro-expressions:** a small brow flash when each sentence starts, a half-smile when it ends.
+- **Eyes:** saccades every ~0.5–3 s (ARKit `eyeLook*` morphs), up-left while thinking, back to the viewer when a sentence starts. Morphs, not eye bones: the clips don't animate the eye bones, so additive bone offsets would build up.
+- **Breathing:** ±0.012 rad on `Spine` (animated by every clip, so it resets each frame), slower when calm.
+- Pure JS, unit-tested (`tests/specs/unit-emotion.spec.js`, 7 tests).
+
+### Bug found by the voice test
+- The transcript used to log the **whole** answer even when it was cut off, and the idle caption shows the last transcript entry, so an interrupted answer's unsaid sentences appeared on screen. Now each sentence is added to the transcript **when it starts playing** (one entry per answer).
+
+### Tests
+- 26/26 passed on 5 Dec 2026 (smoke 3 + Stage 1 3 + emotion 7, desktop + phone).
+
 ## 2026-12-05 (Stage 1, first part)
 
 ### Live talk
