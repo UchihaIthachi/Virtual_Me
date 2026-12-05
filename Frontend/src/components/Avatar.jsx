@@ -5,7 +5,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 import * as THREE from 'three'
 import { useChat } from '../hooks/useChat'
-import { VISEMES, currentViseme, isSpeaking } from '../lib/speech'
+import { VISEMES, currentViseme, isMuted, isSpeaking } from '../lib/voice'
+import { playLaugh } from '../lib/laugh'
 import { GESTURES, talkSway } from '../lib/gestures'
 import { LOOKS, SKIN } from '../lib/looks'
 import { useGlasses } from './Glasses'
@@ -201,7 +202,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   }, [])
   const talk = useRef(0)
 
-  // each reply sets the mood; speaking itself is handled by lib/speech
+  // each reply sets the mood; speaking itself is handled by lib/voice
   useEffect(() => {
     if (!message) {
       setAnimation('idle')
@@ -211,7 +212,12 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     const anim = message.animation && animations.find((a) => a.name === message.animation) ? message.animation : 'idle'
     setAnimation(anim)
     setFacialExpression(message.facialExpression || 'default')
-    gesture.current = message.gesture && GESTURES[message.gesture] ? { name: message.gesture, start: performance.now() } : null
+    // streamed answers arrive sentence by sentence: only a sentence WITH a gesture
+    // starts a new one, so the first sentence's gesture isn't cut off by the second
+    if (message.gesture && GESTURES[message.gesture]) {
+      gesture.current = { name: message.gesture, start: performance.now() }
+      if (message.gesture === 'laugh') playLaugh({ muted: isMuted() })
+    }
     if (message.wink) {
       setWinkLeft(true)
       setTimeout(() => setWinkLeft(false), 450)

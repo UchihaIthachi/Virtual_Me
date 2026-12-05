@@ -14,7 +14,7 @@ Every component in [ROADMAP.md](ROADMAP.md) mapped to the actual code. Checked b
 | Per-IP + daily limits | PARTIAL | `chat.mjs` 12 req / 10 min per IP, `CHAT_DAILY_CAP` 800; in memory per function instance | Not durable across instances; no per-provider budget; no concurrency cap |
 | Budget manager | MISSING | — | Stage 2 (design in Stage 0) |
 | Proxy `/api/ask` | EXISTS | `Frontend/netlify/functions/ask.mjs`: input ≤ 500 chars, history 8 × 800, 30 s timeout, persona gated by env | — |
-| Streaming to the browser | PARTIAL | Portfolio already streams NDJSON (`sources`, `delta`, `done`); **`ask.mjs` buffers the whole stream** (`res.text()`) and returns one JSON | Pass deltas through → enables sentence-by-sentence speech (Stage 1) |
+| Streaming to the browser | EXISTS (Dec 2026) | Portfolio already streams NDJSON (`sources`, `delta`, `done`); **`ask.mjs` buffers the whole stream** (`res.text()`) and returns one JSON | Pass deltas through → enables sentence-by-sentence speech (Stage 1) |
 | Sources / provenance data | PARTIAL | Portfolio sends `{t:"sources"}`; `ask.mjs` drops it | Forward sources; claim-level provenance is Stage 2 |
 | Mood / gesture choice | EXISTS | `ask.mjs` `mood()` regex on question + answer | Replaced by beats in Stage 2 |
 | Origin check | EXISTS | `ask.mjs` `allowedOrigin()`: this site, its deploy previews, localhost (Dec 2026) | — |
@@ -33,7 +33,7 @@ Every component in [ROADMAP.md](ROADMAP.md) mapped to the actual code. Checked b
 | Stop / interrupt | PARTIAL | `useChat.stop()` cancels speech + clears queue; Stop button + **Esc** in `UI.jsx` | No barge-in by voice; no turn IDs |
 | One request at a time | PARTIAL | `useChat` `busy` ref blocks a second ask | Client-side only; no `request_id` |
 | Conversation state machine | PARTIAL | Implicit states: `listening` / `loading` / `message` (Speaking) / Ready in `UI.jsx` | Make explicit with turn IDs; drop stale events (Stage 1) |
-| Reply queue | EXISTS | `useChat` queue → `speak().then()` | A late `.then()` after `stop()` can still advance the queue: fix with turn IDs |
+| Reply queue | EXISTS | `useChat` queue with turn IDs (Dec 2026) | — |
 | Captions | EXISTS | `speech.js` `spokenChar()` + `UI.jsx` | — |
 | Echo-cancellation check | MISSING | — | Stage 1 (only needed with hands-free VAD) |
 | Laugh audio | MISSING | `laugh` gesture + expression exist, no sound | Stage 1 |
@@ -83,12 +83,12 @@ No restructuring of the working app: each step lands in the current folders.
 8. Remaining housekeeping (from REGISTER.md): remove `@react-three/xr` and `public/models/rpm.fbx`, keep one lockfile, self-host the fonts, find the source of `animations.glb`.
 
 ### Stage 1 (Jan–Feb): Alive
-1. `lib/conversation.js`: explicit state machine (`IDLE → LISTENING → THINKING → SPEAKING → INTERRUPTED`) with turn IDs; `useChat` uses it; stale `speak().then()` ignored.
-2. `ask.mjs`: stream NDJSON deltas + sources through; `useChat` splits into sentences on `[.!?]` + space and queues each sentence.
-3. `lib/voice/`: a `Voice` interface with `WebSpeechVoice` (today's `speech.js`) and `KokoroVoice` (HeadTTS, q8/fp16, WebGPU only, lazy on "Start talking").
-4. Laugh clips (`public/audio/laugh-*.mp3`) played with the laugh gesture + expression.
+1. ✅ `lib/conversation.js`: turn IDs; stale replies and speech ignored (explicit named states still to add) (`IDLE → LISTENING → THINKING → SPEAKING → INTERRUPTED`) with turn IDs; `useChat` uses it; stale `speak().then()` ignored.
+2. ✅ `ask.mjs`: stream NDJSON deltas + sources through; `useChat` splits into sentences on `[.!?]` + space and queues each sentence.
+3. ✅ (beta, untested on GPU) `lib/voice.js` facade: a `Voice` interface with `WebSpeechVoice` (today's `speech.js`) and `KokoroVoice` (HeadTTS, q8/fp16, WebGPU only, lazy on "Start talking").
+4. ◐ Laugh playback code done (`lib/laugh.js`); recordings still to add. Laugh clips (`public/audio/laugh-*.mp3`) played with the laugh gesture + expression.
 5. Emotion engine in `Avatar.jsx` (weighted blend, decay, saccades, breathing).
-6. Silero VAD + echo-cancellation check → hands-free barge-in on desktop; tap/Esc everywhere.
+6. ◐ Barge-in by typing / mic tap / Esc done; Silero VAD + echo-cancellation check → hands-free barge-in on desktop; tap/Esc everywhere.
 
 ### Stage 2 (Mar): Thinking
 `/api/agent` (new function) with provider adapter + budget manager + tool registry (`ask_portfolio`, `show_display`), beat schema validated server-side, provenance check, failure classes; `ask.mjs` stays as the fallback path; agent eval set in `Frontend/tests/eval/`.

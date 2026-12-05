@@ -1,4 +1,7 @@
-// POST /api/ask {message, history} -> {messages:[{text, facialExpression, animation}]}
+// POST /api/ask {message, history, persona, stream}
+//   stream: true  -> NDJSON, one line per event, as soon as each sentence is ready:
+//                    {"t":"sources","v":[...]}  {"t":"say","text","facialExpression","animation","gesture"?}  {"t":"done"}
+//   stream absent -> {messages:[{text, facialExpression, animation}]}   (old clients)
 //
 // Answers come from the portfolio's chat (/api/chat), which only uses facts
 // from the portfolio's own content (RAG). We ask it in "voice" mode so it
@@ -48,6 +51,117 @@ function mood(question, answer) {
   if (/\b(fun|hobby|hobbies|free time|enjoy)\b/.test(q)) return m("laugh", "happy", "laugh");
   if (/\?\s*$/.test(answer)) return m("curious", "idle", "lean");
   return m("confident", "idle", "nod");
+}
+
+const MAX_SENTENCES = 4;
+
+// markdown / links -> plain speakable text for ONE sentence
+const clean = (t) =>
+  String(t || "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[*_`#>]+/g, "")
+    .replace(/^\s*[-•]\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+function portfolioRequest(message, history, clientIp, ids, persona, signal) {
+  const headers = { "content-type": "application/json" };
+  if (ids.visitor) headers["x-visitor-id"] = ids.visitor;
+  if (ids.session) headers["x-session-id"] = ids.session;
+  if (process.env.CHAT_PARTNER_TOKEN) {
+    headers["x-chat-partner"] = process.env.CHAT_PARTNER_TOKEN;
+    headers["x-client-ip"] = clientIp;
+  }
+  return fetch(`${RAG_URL}/api/chat`, {
+    method: "POST",
+    signal,
+    headers,
+    body: JSON.stringify({ message, history, voice: persona === "me" ? true : "assistant", page: { path: "/virtual-me", label: persona === "me" ? "Virtual Me, Harshana's 3D twin" : "Harshana's 3D assistant" } }),
+  });
+}
+
+/**
+ * Streams the portfolio's answer sentence by sentence, so the browser can start
+ * speaking the first sentence while the rest is still being written.
+ */
+function streamAnswer(message, history, clientIp, ids, persona, clientSignal) {
+  const enc = new TextEncoder();
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
+  clientSignal?.addEventListener?.("abort", () => ac.abort()); // visitor left: stop upstream too
+  return new ReadableStream({
+    async start(controller) {
+      const send = (o) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
+      let said = 0;
+      let raw = "";
+      let first = true;
+      const emit = (sentence) => {
+        const text = clean(sentence);
+        if (!text || said >= MAX_SENTENCES) return;
+        const m = mood(message, text);
+        // the gesture only on the first sentence; later ones just keep the face
+        send({ t: "say", text, facialExpression: m.facialExpression, animation: m.animation, ...(first && m.gesture ? { gesture: m.gesture } : {}) });
+        first = false;
+        said += 1;
+      };
+      try {
+        const res = await portfolioRequest(message, history, clientIp, ids, persona, ac.signal);
+        if (!res.ok || !res.body) throw new Error(`portfolio ${res.status}`);
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        let fallback = false;
+        while (said < MAX_SENTENCES) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line) continue;
+            let ev;
+            try {
+              ev = JSON.parse(line);
+            } catch {
+              continue;
+            }
+            if (ev.t === "sources") send({ t: "sources", v: Array.isArray(ev.v) ? ev.v.slice(0, 6) : [] });
+            else if (ev.t === "done") fallback = !!ev.fallback;
+            else if (ev.t === "delta") {
+              raw += ev.v;
+              // sentence ends are . ! ? followed by a space (so "FIX 5.0" stays whole)
+              const parts = raw.split(/(?<=[.!?])\s+/);
+              raw = parts.pop();
+              parts.forEach(emit);
+            }
+          }
+        }
+        if (said < MAX_SENTENCES && raw.trim()) emit(raw);
+        if (said < MAX_SENTENCES) reader.cancel().catch(() => {});
+        else ac.abort();
+        if (!said) send({ t: "say", text: "Sorry, I didn't catch that. Could you ask again?", facialExpression: "embarrassed", animation: "idle", gesture: "shrug" });
+        send({ t: "done", fallback });
+      } catch (err) {
+        if (!clientSignal?.aborted) {
+          console.error("ask stream failed:", err?.message || err);
+          if (!said) send({ t: "say", text: "Sorry, my brain is offline for a moment. Please try again in a bit.", facialExpression: "sad", animation: "loser" });
+          send({ t: "done", error: true });
+        }
+      } finally {
+        clearTimeout(timer);
+        try {
+          controller.close();
+        } catch {
+          /* already closed */
+        }
+      }
+    },
+    cancel() {
+      ac.abort();
+    },
+  });
 }
 
 async function askPortfolio(message, history, clientIp, ids = {}, persona = "assistant") {
@@ -138,6 +252,11 @@ export default async (req, context) => {
     const ids = { visitor: clean(req.headers.get("x-visitor-id")), session: clean(req.headers.get("x-session-id")) };
     // "me" (Virtual Me, first person) only once it is switched on for this site (VITE_VIRTUAL_ME=1)
     const persona = body?.persona === "me" && process.env.VITE_VIRTUAL_ME === "1" ? "me" : "assistant";
+    if (body?.stream === true) {
+      return new Response(streamAnswer(message, history, ip, ids, persona, req.signal), {
+        headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" },
+      });
+    }
     const raw = await askPortfolio(message, history, ip, ids, persona);
     const text = speakable(raw) || "Sorry, I didn't catch that. Could you ask again?";
     return json({ messages: [{ text, ...mood(message, text) }] });
