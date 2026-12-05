@@ -55,3 +55,24 @@ test('diagram, timeline and stat panels render; a new question clears the panel'
   await box.press('Enter')
   await expect(page.getByRole('region', { name: /Peak load/ })).toHaveCount(0)
 })
+
+test('a panel sent on its own (server-built timeline) is shown', async ({ page }) => {
+  await page.route('**/api/ask', (r) =>
+    r.fulfill({
+      status: 200,
+      headers: { 'content-type': 'application/x-ndjson' },
+      body: ndjson([
+        { t: 'say', text: "Here is Harshana's career timeline.", facialExpression: 'smile', animation: 'idle', provenance: 'explanation' },
+        { t: 'show', show: { schemaVersion: 1, type: 'timeline', title: 'Career timeline', items: [{ when: 'Dec 2024 – May 2026', what: 'ISA: Software Engineer (Internship)' }, { when: 'Sep 2026 – Present', what: 'CAL: Software Engineer' }] }, provenance: 'portfolio_fact' },
+        { t: 'done', agent: true },
+      ]),
+    })
+  )
+  await page.goto('/')
+  const box = page.getByRole('textbox').first()
+  await box.fill('Show me his career timeline')
+  await box.press('Enter')
+  const panel = page.getByRole('region', { name: /Career timeline/ })
+  await expect(panel).toBeVisible()
+  await expect(panel.getByText('Sep 2026 – Present')).toBeVisible()
+})
