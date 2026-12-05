@@ -96,7 +96,7 @@ export function describeDisplay(d) {
 /** Just the content of a panel (used by the stage panel and its full-screen view). */
 export function DisplayBody({ display, big }) {
   if (!display) return null
-  const loading = <div className='h-24 animate-pulse rounded-xl bg-white/[0.04]' aria-hidden />
+  const loading = <div className='grid h-24 animate-pulse place-items-center rounded-xl bg-white/[0.04] text-xs text-white/50'>Drawing…</div>
   return (
     <>
       {display.type === 'steps' && <Steps items={display.items} />}

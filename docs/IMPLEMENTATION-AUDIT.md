@@ -93,7 +93,7 @@ No restructuring of the working app: each step lands in the current folders.
 ### Stage 2 (Mar): Thinking  ✅ first version done 5 Dec 2026 (see LEARNINGS: agent on the portfolio site, single call + server-side retrieval)
 `/api/agent` (new function) with provider adapter + budget manager + tool registry (`ask_portfolio`, `show_display`), beat schema validated server-side, provenance check, failure classes; `ask.mjs` stays as the fallback path; agent eval set in `Frontend/tests/eval/`.
 
-### Stage 3 (Apr–May): Studio MVP  ◕ mostly done 5 Dec 2026: stage panel + history tray + full screen with avatar bubble, modes, Lab FIX outage simulation, point gesture at new panels, Mermaid diagrams, ECharts open-source dashboard built from portfolio data (see LEARNINGS). Still to do: phone layout check with real devices, first-panel timing check (under 3 s), Kafka sim later (Stage 5).
+### Stage 3 (Apr–May): Studio MVP  ◕ mostly done 5 Dec 2026: stage panel + history tray + full screen with avatar bubble, modes, Lab FIX outage simulation, point gesture at new panels, Mermaid diagrams, ECharts open-source dashboard built from portfolio data (see LEARNINGS). Phone layout (camera moves the face below the panel), "Explain this" and "Simulate an exchange outage" buttons, and first-panel timing in `agent:eval` added the same day. Still to do: check on a real phone and run the live eval for the timing numbers; Kafka sim later (Stage 5).
 2D stage panel, history tray, mode tabs, picture-in-picture avatar, `point` gesture, display spec v1 (Mermaid, ECharts templates, steps, timeline, stat), FIX order-lifecycle simulation.
 
 ### Later

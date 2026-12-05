@@ -489,7 +489,7 @@ The idea is good and fits the "avatar is the interface" principle. **As written 
 | 5. Researcher, author, memory | + quizzes/flashcards/interview mode, Kafka/circuit-breaker simulation, open-source dashboard |
 | Not planned | Monaco, Cytoscape, real repo/shell actions, monorepo split |
 
-**Progress (5 Dec 2026):** stage panel, history, full screen, modes, FIX outage Lab, point gesture, Mermaid diagrams and the open-source ECharts dashboard are built and tested. Left: phone check on real devices and timing the first panel.
+**Progress (5 Dec 2026):** stage panel, history, full screen, modes, FIX outage Lab, point gesture, Mermaid diagrams and the open-source ECharts dashboard are built and tested. Phone layout, "Explain this" / "Simulate an exchange outage" buttons and first-panel timing in the eval are done too. Left: a real-phone check and the live timing numbers.
 
 **Studio MVP done when:** a visitor asks "Explain how a trading gateway works" → the avatar answers from portfolio facts, a diagram appears and the avatar points at it, the visitor runs the outage simulation and the avatar narrates recovery, all panels labelled, on desktop and phone, with the first panel under 3 s after the answer starts and no extra paid calls.
 
