@@ -87,10 +87,22 @@ async function askPortfolio(message, history, clientIp, ids = {}, persona = "ass
   }
 }
 
+// "abc.netlify.app" or "deploy-preview-3--abc.netlify.app" -> "abc"
+const siteFromHost = (h) => (h.endsWith(".netlify.app") ? h.slice(0, -".netlify.app".length).split("--").pop() : "");
+
+export function allowedOrigin(oHost, host, siteName) {
+  if (!oHost) return false;
+  if (oHost === host) return true;
+  if (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(oHost)) return true;
+  const name = siteName || siteFromHost(host);
+  if (!name) return false;
+  return oHost === `${name}.netlify.app` || oHost.endsWith(`--${name}.netlify.app`);
+}
+
 export default async (req, context) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
-  // same site only
+  // same site only (this site, its own deploy previews / branch deploys, local dev)
   const origin = req.headers.get("origin");
   if (origin) {
     let oHost = "";
@@ -100,7 +112,7 @@ export default async (req, context) => {
       /* bad origin */
     }
     const host = new URL(req.url).host;
-    if (!(oHost === host || oHost.endsWith(".netlify.app") || oHost.startsWith("localhost") || oHost.startsWith("127.0.0.1"))) return json({ error: "Forbidden" }, 403);
+    if (!allowedOrigin(oHost, host, context?.site?.name)) return json({ error: "Forbidden" }, 403);
   }
 
   let body;
