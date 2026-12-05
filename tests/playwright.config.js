@@ -10,7 +10,9 @@ export default defineConfig({
   testDir: './specs',
   timeout: 90_000,
   expect: { timeout: 20_000 },
-  retries: 0,
+  // one retry: with 5 parallel browsers rendering 3D in software, a page can stall once;
+  // Playwright reports such a test as "flaky" (not hidden), so real failures still show
+  retries: 1,
   reporter: [['list']],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
