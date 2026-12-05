@@ -92,6 +92,15 @@ export const GESTURES = {
       if (b.LeftForeArm) b.LeftForeArm.rotation.x -= 0.25 * k
     },
   },
+  // emphasis on a stressed word: a quick, tiny head dip that peaks early
+  beat: {
+    dur: 0.42,
+    apply(b, p) {
+      // up to the peak in the first 30%, then a slower return
+      const k = p < 0.3 ? Math.sin((p / 0.3) * (Math.PI / 2)) : Math.cos(((p - 0.3) / 0.7) * (Math.PI / 2))
+      if (b.Head) b.Head.rotation.x -= 0.055 * k
+    },
+  },
   // one small nod: down about 8 degrees and back (ordinary agreement)
   nodSmall: {
     dur: 0.9,

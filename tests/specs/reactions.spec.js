@@ -118,3 +118,20 @@ test('while waiting for an answer he looks away; when it arrives he looks back',
   await expect(page.getByText('Here is the answer.').first()).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.__vm.gaze.target), { timeout: 15_000 }).toBe('viewer')
 })
+
+// Phase 5: lip sync
+test('without real timings the mouth moves gently, and rests when the sentence ends', async ({ page }) => {
+  await ask(page, nd([{ t: 'say', text: 'This is a fairly long sentence so the mouth has time to move around a bit.', facialExpression: 'default', animation: 'idle' }, { t: 'done' }]))
+  // the test browser has no speech voice, so timing is a pure estimate
+  await expect.poll(() => page.evaluate(() => window.__vm.mouthClass())).toBe('guessed')
+  let peak = 0
+  for (let i = 0; i < 12; i++) {
+    const w = await page.evaluate(() => Object.values(window.__vm.lips()).reduce((a, b) => a + b, 0))
+    peak = Math.max(peak, w)
+    await page.waitForTimeout(150)
+  }
+  expect(peak).toBeGreaterThan(0.02)
+  expect(peak).toBeLessThanOrEqual(0.38 + 1e-6) // the "guessed" cap
+  await expect.poll(() => page.evaluate(() => window.__vm.mouthClass()), { timeout: 20_000 }).toBeNull()
+  await expect.poll(() => page.evaluate(() => Object.values(window.__vm.lips()).reduce((a, b) => a + b, 0)), { timeout: 5000 }).toBeLessThan(0.02)
+})

@@ -2,6 +2,24 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Avatar plan, Phase 5: lip sync and emphasis)
+
+- **Before:** exactly one mouth shape at a time at 70%, the same for every voice, whether its timing was exact or a guess.
+- **Now** (`lib/lipsync.js`, pure): the voice says which shape is due now, which is next and how soon; the lips blend toward the next shape before the current one ends. Three classes, because the timing quality differs:
+
+  | Class | Voice | Peak | Next shape starts | Feel |
+  |---|---|---|---|---|
+  | exact | Kokoro (real viseme timestamps) | 0.70 | 60 ms early, and looked up 40 ms ahead of the audio | crisp |
+  | words | Browser voice that reports words | 0.50 | 90 ms early | softer |
+  | guessed | Browser voice without word events | 0.38 | 120 ms early | gentle only |
+
+- Lips shut fast for P/B/M (open shapes let go at once). The total opening is capped at the class peak. After the audio ends the mouth is at rest within about 150 ms.
+- A browser voice counts as "words" from its first word event on (`speech.js` `reportsWords`); before that, and with voices that never send events, it is "guessed". **Lip sync with the browser voice is an estimate and is not claimed to be accurate.**
+- **Emphasis** (natural voice only, because only it has word times): a tiny head dip (`beat`, about 3°, 0.42 s, peak early) and a small brow lift, requested 120 ms before the word so it peaks as the word starts. Words chosen from the text: numbers and content words of 6+ letters, at least 1.5 s apart (`pickBeats`). There is no pitch data, so this is a guess at where the stress falls. `beat` has the lowest priority, so it never interrupts a real gesture; a beat that is already late is skipped.
+- `window.__vm.mouthClass()` and `.lips()` (with `?debug`) show the class and the current weights.
+- **Could not be tested here:** the natural voice needs WebGPU, which the test browser lacks. Exact-class behaviour is tested on a hand-made timeline (unit tests); how it looks with real Kokoro audio needs your laptop.
+- Tests: `unit-lipsync.spec.js` (9) + 1 in `reactions.spec.js`. Full run: 173 passed with one new expectation wrong (it sampled the P closure too late); fixed and those specs re-run green, so the suite stands at **177 passed, 3 skipped**.
+
 ## 2026-12-05 (Avatar plan, Phase 4: look)
 
 - **Checked first, nothing to fix:** the renderer already uses ACES Filmic tone mapping, sRGB output and correctly tagged colour textures (R3F 8.13 defaults with three 0.153; `useLegacyLights` is true).

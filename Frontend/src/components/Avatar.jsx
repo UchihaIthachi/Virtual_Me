@@ -5,7 +5,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 import * as THREE from 'three'
 import { useChat } from '../hooks/useChat'
-import { VISEMES, currentViseme, isMuted, isSpeaking } from '../lib/voice'
+import { createLipSync } from '../lib/lipsync'
+import { VISEMES, beatDue, isMuted, isSpeaking, visemeInfo } from '../lib/voice'
 import { playLaugh } from '../lib/laugh'
 import { createNormaliser } from '../lib/avatarEvents'
 import { createCompositor } from '../lib/compositor'
@@ -74,7 +75,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   // ?debug in the URL exposes gestures for tuning from the console
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('debug')) {
-      window.__vm = { GESTURES, nodes, play: (name) => comp.request(name, { source: 'button' }), reaction: () => reaction.current, notes: events.notes, compositor: comp, state: () => convo.current, gaze }
+      window.__vm = { GESTURES, nodes, play: (name) => comp.request(name, { source: 'button' }), reaction: () => reaction.current, notes: events.notes, compositor: comp, state: () => convo.current, gaze, lips: () => ({ ...lips.weights }), mouthClass: () => visemeInfo()?.klass || null }
     }
   }, [])
   const talk = useRef(0)
@@ -85,6 +86,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   // where he looks (viewer, panel, away while thinking, short glances) and a slow posture shift
   const gaze = useMemo(() => createGaze(), [])
   const shift = useMemo(() => createWeightShift(), [])
+  const lips = useMemo(() => createLipSync(), [])
   const lean = useRef(0)
   const lastPointer = useRef({ x: 0, y: 0 })
   // "reduce motion" in the system settings: only blinks, breathing and lip sync stay
@@ -231,6 +233,13 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     })
   }
 
+  const setMorph = (key, value) => {
+    for (const child of morphMeshes) {
+      const index = child.morphTargetDictionary[key]
+      if (index !== undefined) child.morphTargetInfluences[index] = value
+    }
+  }
+
   // ease one morph toward its target, at the same speed on any frame rate
   const dampMorph = (key, target, lambda, delta) => {
     for (const child of morphMeshes) {
@@ -280,6 +289,8 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
         if (nodes.Spine) nodes.Spine.rotation.z += shift(dtBody)
       }
 
+      // a stressed word is coming (natural voice only): tiny head dip + brow lift
+      if (beatDue() && comp.request('beat', { source: 'avatar' }).ok) emo.emphasis()
       // 2. gestures (lib/actions.js), each with its own size and fade
       comp.applyActions(nodes, state.clock.elapsedTime)
       // 3. small natural head movement while talking
@@ -300,12 +311,13 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     if (wasSpeaking.current && !speaking) emo.halfSmile() // a small smile when a sentence ends
     wasSpeaking.current = speaking
     emo.update(dt, speaking)
-    const viseme = currentViseme()
+    // lips (lib/lipsync.js): smooth, overlapping shapes; strength depends on how
+    // exact the voice's timing is
+    const mouth = lips.update(dt, visemeInfo())
     for (const key of MORPH_KEYS) {
       if (key === 'eyeBlinkLeft' || key === 'eyeBlinkRight') continue
       if (key.startsWith('viseme_')) {
-        // lips: the current mouth shape at 70%, the rest relax
-        dampMorph(key, key === viseme ? 0.7 : 0, key === viseme ? 22 : 14, dt)
+        setMorph(key, mouth[key] ?? 0) // already smoothed
         continue
       }
       let target = emo.value(key)
