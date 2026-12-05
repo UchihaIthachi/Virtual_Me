@@ -25,7 +25,7 @@ export function createEmotionEngine(expressions, rest = {}, rand = Math.random) 
   let clock = 0
 
   // gaze in "eye units": x right/left, y up/down, roughly -1..1
-  const gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 0.8 }
+  const gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 0.8, ax: 0, ay: 0 }
   let thinking = false
 
   /** strength 0..1: how big the expression is (small reactions use about 0.6). */
@@ -59,6 +59,16 @@ export function createEmotionEngine(expressions, rest = {}, rand = Math.random) 
   const browFlash = () => flash({ browInnerUp: 0.35, browOuterUpLeft: 0.25, browOuterUpRight: 0.25 }, 0.32)
   const halfSmile = () => flash({ mouthSmileLeft: 0.22, mouthSmileRight: 0.22 }, 0.7)
 
+  /** Where lib/gaze.js wants the eyes (eye units, -1..1); eased fast, like a saccade. */
+  let aimX = 0
+  let external = false
+  let aimY = 0
+  function aim(x, y) {
+    external = true // from now on "look away while thinking" comes from lib/gaze.js
+    aimX = x
+    aimY = y
+  }
+
   /** Eyes back to the viewer (start of a sentence / the key point). */
   function lookAtViewer() {
     gaze.tx = 0
@@ -79,7 +89,7 @@ export function createEmotionEngine(expressions, rest = {}, rand = Math.random) 
     // saccades: busier when aroused or talking, slow drift while listening
     gaze.next -= dt
     if (gaze.next <= 0) {
-      if (thinking) {
+      if (thinking && !external) {
         gaze.tx = -0.5 - rand() * 0.3
         gaze.ty = 0.5 + rand() * 0.3
       } else {
@@ -91,6 +101,8 @@ export function createEmotionEngine(expressions, rest = {}, rand = Math.random) 
       gaze.next = (0.6 + rand() * 2.2) / busy
     }
     // saccades are fast
+    gaze.ax = approach(gaze.ax, aimX, 30, dt)
+    gaze.ay = approach(gaze.ay, aimY, 30, dt)
     gaze.x = approach(gaze.x, gaze.tx, 30, dt)
     gaze.y = approach(gaze.y, gaze.ty, 30, dt)
   }
@@ -118,7 +130,9 @@ export function createEmotionEngine(expressions, rest = {}, rand = Math.random) 
   // ARKit eye morphs: x > 0 = eyes to the avatar's left (viewer's right)
   function gazeMorph(key) {
     if (!key.startsWith('eyeLook')) return 0
-    const { x, y } = gaze
+    // own small eye movements + where lib/gaze.js is aiming
+    const x = Math.max(-1, Math.min(1, gaze.x + gaze.ax))
+    const y = Math.max(-1, Math.min(1, gaze.y + gaze.ay))
     const g = 0.55 // morph strength per eye unit
     switch (key) {
       case 'eyeLookOutLeft': return x > 0 ? x * g : 0
@@ -146,6 +160,7 @@ export function createEmotionEngine(expressions, rest = {}, rand = Math.random) 
     browFlash,
     halfSmile,
     lookAtViewer,
+    aim,
     blinkDelay,
     get arousal() {
       return arousal

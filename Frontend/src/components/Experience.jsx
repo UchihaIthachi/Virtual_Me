@@ -118,6 +118,9 @@ const Floor = () => {
   );
 };
 
+// how much of the head's drift the camera follows in close views (1 = all of it)
+const FOLLOW = 0.75;
+
 // camera views: face, half body, full body
 const VIEWS = {
   face: [0, 1.62, 1.15, 0, 1.56, 0],
@@ -154,6 +157,40 @@ export const Experience = () => {
     cameraControls.current.setLookAt(...at(current), true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, back]);
+
+  // Close views keep the face framed: the idle clip sways the whole body, and in
+  // the face view that carried the head toward the edge of the picture. The camera
+  // follows the head's slow drift sideways and up/down (not its nods or turns).
+  const scene = useThree((st) => st.scene);
+  const camera = useThree((st) => st.camera);
+  const follow = useRef({ head: null, mean: null, x: 0, y: 0, v: new THREE.Vector3() });
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("debug")) window.__vmCam = { camera, follow: follow.current };
+  }, [camera]);
+  useFrame((_, delta) => {
+    const cc = cameraControls.current;
+    const f = follow.current;
+    if (!cc) return;
+    const dt = Math.min(delta, 0.25); // a slow device should still keep up with the drift
+    if (!f.head || !f.head.parent) f.head = scene.getObjectByName("Head") || null;
+    let tx = 0;
+    let ty = 0;
+    if (f.head && (current === "face" || current === "bubble" || current === "under")) {
+      f.head.getWorldPosition(f.v);
+      if (!f.mean) f.mean = { x: f.v.x, y: f.v.y };
+      // where the head is on average (very slow), and how far it is from there now
+      const slow = 1 - Math.exp(-dt / 20);
+      f.mean.x += (f.v.x - f.mean.x) * slow;
+      f.mean.y += (f.v.y - f.mean.y) * slow;
+      tx = (f.v.x - f.mean.x) * FOLLOW;
+      ty = (f.v.y - f.mean.y) * FOLLOW;
+    }
+    const k = 1 - Math.exp(-dt * 5);
+    f.x += (tx - f.x) * k;
+    f.y += (ty - f.y) * k;
+    // camera-controls: +x moves the view right, +y moves it DOWN (checked by measuring)
+    cc.setFocalOffset(f.x, -f.y, 0, false);
+  });
 
   return (
     <>
