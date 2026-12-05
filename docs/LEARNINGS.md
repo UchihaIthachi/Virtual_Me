@@ -2,6 +2,17 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Avatar plan, Phase 4: look)
+
+- **Checked first, nothing to fix:** the renderer already uses ACES Filmic tone mapping, sRGB output and correctly tagged colour textures (R3F 8.13 defaults with three 0.153; `useLegacyLights` is true).
+- **Studio reflections without a download:** drei `<Environment>` with four `<Lightformer>` panels (warm key front-right, cool fill left, top, and a green ring matching the rim light), drawn once into a 256 px reflection map. No HDRI file, no third-party request, no licence to track. Ambient 0.5 → 0.3 and hemisphere 0.85 → 0.6 to make room for it. The key light, both rim lights (incl. the green one) and shadows are unchanged.
+- **Surfaces** (`lib/looks.js` `SURFACES`): eyes roughness 1.0 → 0.08 (they were fully matte), teeth 1.0 → 0.35, skin 0.7 → 0.6 with reflections at 40%. **Hair stays matte** (0.78): a glossier value looked like plastic. **Clothes reflect at 20%**: the file marks them metallic, and full reflections made the collar look like satin.
+- **Face lens:** face view now uses a 30° camera angle instead of 40°, with the camera 1.36× further back so the framing is the same. Flatter, more portrait-like. Other views stay at 40°.
+- **Compare on any device:** add `?oldlook` to the address to see the previous look.
+- Before/after stills: `docs/avatar/look/`. Honest reading: the face has more shape (soft shadow under the cheeks and chin) and a slightly warmer tone; the change is modest, and the eye highlight is small because the eye texture already had a painted one. Likeness is unchanged: that is the model (Phase 7).
+- Not done: skin detail (the model has no skin normal map), a real shadow tune, sheen on skin (would need MeshPhysicalMaterial; judge the current result first).
+- Tests: no new ones (visual phase); suite still **155 passed, 3 skipped**.
+
 ## 2026-12-05 (Avatar plan, Phase 3: gaze, idle life, camera follow, reduced motion)
 
 - **Gaze targets** (`lib/gaze.js`, pure): `viewer` (default, listening, each sentence start), `away` (up and to one side while thinking), `panel` (1.6 s when a panel appears), `glance` (a short look aside every 6–14 s when idle). A target is held at least 0.4 s; the eyes go first and the head follows 80 ms later; the head never turns faster than 60°/s.

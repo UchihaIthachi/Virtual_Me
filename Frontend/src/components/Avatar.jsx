@@ -15,7 +15,7 @@ import { createGaze, createWeightShift } from '../lib/gaze'
 import { GESTURES, talkSway } from '../lib/gestures'
 import { breath, createEmotionEngine } from '../lib/emotion'
 import { MOUTH, REST, facialExpressions } from '../lib/expressions'
-import { LOOKS, SKIN } from '../lib/looks'
+import { LOOKS, OLD_LOOK, SKIN, SURFACES } from '../lib/looks'
 import { useGlasses } from './Glasses'
 
 
@@ -49,6 +49,19 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     return undefined
   }, [lookId, materials, originals])
   const lookDef = LOOKS.find((x) => x.id === lookId) || LOOKS[0]
+  // surface finish: glossy eyes, less chalky teeth, slightly softer skin (lib/looks.js)
+  useEffect(() => {
+    if (OLD_LOOK) return
+    const set = (m, v) => m && Object.assign(m, v) && (m.needsUpdate = true)
+    set(materials.Wolf3D_Eye, SURFACES.eye)
+    set(materials.Wolf3D_Teeth, SURFACES.teeth)
+    set(materials.Wolf3D_Skin, SURFACES.skin)
+    set(materials.Wolf3D_Body, SURFACES.skin)
+    set(materials.Wolf3D_Hair, SURFACES.hair)
+    set(materials.Wolf3D_Outfit_Top, SURFACES.outfit)
+    set(materials.Wolf3D_Outfit_Bottom, SURFACES.outfit)
+    set(materials.Wolf3D_Outfit_Footwear, SURFACES.outfit)
+  }, [materials])
   useGlasses(nodes, glasses)
   // every body movement added on top of the clip goes through the compositor:
   // it checks the action list, resolves conflicts and fades cancelled actions out

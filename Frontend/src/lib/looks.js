@@ -9,3 +9,15 @@ export const LOOKS = [
   { id: 'trading', label: 'Floor', top: '#d9dde4', bottom: '#2b3240', hair: '#3a2c25', glasses: true, desc: 'Light shirt, dark trousers' },
 ]
 export const SKIN = '#e9c2a6' // warm tint over the skin texture
+
+// Phase 4 of docs/AVATAR-PLAN.md (eyes, skin, lighting, face lens). Add ?oldlook
+// to the address to see the scene as it was before, for a side-by-side check.
+export const OLD_LOOK = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('oldlook')
+// Material settings judged on before/after stills. Roughness: 0 = mirror, 1 = chalk.
+export const SURFACES = {
+  eye: { roughness: 0.08, envMapIntensity: 1.5 }, // wet highlight; was 1.0 (fully matte: "dead eyes")
+  teeth: { roughness: 0.35, envMapIntensity: 0.8 }, // was 1.0 (chalky)
+  skin: { roughness: 0.6, envMapIntensity: 0.4 }, // was 0.7 on the head, 0.55 on the body
+  outfit: { envMapIntensity: 0.2 }, // the clothes are marked metallic in the file: full reflections made the collar look like satin
+  hair: { roughness: 0.78, envMapIntensity: 0.25 }, // kept matte: glossier hair looked like plastic
+}

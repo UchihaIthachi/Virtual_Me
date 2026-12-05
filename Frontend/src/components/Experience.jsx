@@ -1,7 +1,9 @@
 import {
   CameraControls,
   ContactShadows,
+  Environment,
   Grid,
+  Lightformer,
   MeshReflectorMaterial,
   Sparkles,
   useGLTF,
@@ -17,6 +19,7 @@ import {
   useState,
 } from "react";
 import { useChat } from "../hooks/useChat";
+import { OLD_LOOK } from "../lib/looks";
 import { Avatar } from "./Avatar";
 import { Holo } from "./Holo";
 
@@ -118,6 +121,12 @@ const Floor = () => {
   );
 };
 
+// Face view uses a longer lens (narrower angle): it flattens the face less, like a
+// portrait photo. The camera steps back by the same factor so the framing stays.
+const FOV = 40;
+const FACE_FOV = OLD_LOOK ? 40 : 30;
+const LENS_BACK = Math.tan((FOV * Math.PI) / 360) / Math.tan((FACE_FOV * Math.PI) / 360);
+
 // how much of the head's drift the camera follows in close views (1 = all of it)
 const FOLLOW = 0.75;
 
@@ -146,7 +155,8 @@ export const Experience = () => {
   const back = stageFull || panelUp ? 1 : aspect < 0.8 ? 1.45 : aspect < 1.2 ? 1.2 : 1;
   const at = (v) => {
     const [x, y, z, tx, ty, tz] = VIEWS[v];
-    return [x, y, tz + (z - tz) * back, tx, ty, tz];
+    const lens = v === "face" ? LENS_BACK : 1;
+    return [x, y, tz + (z - tz) * back * lens, tx, ty, tz];
   };
 
   useEffect(() => {
@@ -163,10 +173,11 @@ export const Experience = () => {
   // follows the head's slow drift sideways and up/down (not its nods or turns).
   const scene = useThree((st) => st.scene);
   const camera = useThree((st) => st.camera);
+  const gl = useThree((st) => st.gl);
   const follow = useRef({ head: null, mean: null, x: 0, y: 0, v: new THREE.Vector3() });
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("debug")) window.__vmCam = { camera, follow: follow.current };
-  }, [camera]);
+    if (new URLSearchParams(window.location.search).has("debug")) window.__vmCam = { camera, follow: follow.current, gl };
+  }, [camera, gl]);
   useFrame((_, delta) => {
     const cc = cameraControls.current;
     const f = follow.current;
@@ -185,6 +196,12 @@ export const Experience = () => {
       tx = (f.v.x - f.mean.x) * FOLLOW;
       ty = (f.v.y - f.mean.y) * FOLLOW;
     }
+    // lens: ease the camera angle toward this view's
+    const fov = current === "face" ? FACE_FOV : FOV;
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 4));
+      camera.updateProjectionMatrix();
+    }
     const k = 1 - Math.exp(-dt * 5);
     f.x += (tx - f.x) * k;
     f.y += (ty - f.y) * k;
@@ -196,8 +213,24 @@ export const Experience = () => {
     <>
       <CameraControls ref={cameraControls} minDistance={0.8} maxDistance={7} maxPolarAngle={Math.PI / 2 - 0.05} />
       {/* local lights instead of a downloaded HDR (no third-party fetch, works offline) */}
-      <ambientLight intensity={0.5} />
-      <hemisphereLight args={["#e0f2fe", "#0f172a", 0.85]} />
+      {/* A small studio made of light panels, drawn once into a reflection map: it
+          gives the eyes a highlight and the skin soft, shaped light. Nothing is
+          downloaded. The flat fill lights are lowered to make room for it. */}
+      {!OLD_LOOK && (
+        <Environment resolution={256} frames={1}>
+          <color attach="background" args={["#0a0d13"]} />
+          {/* key softbox: front, up and to the right, slightly warm */}
+          <Lightformer form="rect" intensity={3.2} color="#fff1e0" position={[2.6, 3.2, 3.2]} scale={[3, 3, 1]} target={[0, 1.5, 0]} />
+          {/* fill: left, cooler and weaker */}
+          <Lightformer form="rect" intensity={1.1} color="#dbeafe" position={[-3.2, 2, 2.6]} scale={[3, 2.2, 1]} target={[0, 1.5, 0]} />
+          {/* top */}
+          <Lightformer form="rect" intensity={1} color="#ffffff" position={[0, 5, 0.5]} scale={[4, 4, 1]} target={[0, 1.5, 0]} />
+          {/* the green rim, so reflections match the scene's own rim light */}
+          <Lightformer form="ring" intensity={1.4} color="#34d399" position={[2.6, 2.6, -3]} scale={1.8} target={[0, 1.5, 0]} />
+        </Environment>
+      )}
+      <ambientLight intensity={OLD_LOOK ? 0.5 : 0.3} />
+      <hemisphereLight args={["#e0f2fe", "#0f172a", OLD_LOOK ? 0.85 : 0.6]} />
       <directionalLight position={[2.5, 4, 3]} intensity={1.7} castShadow />
       {/* cool and warm rims for a studio look */}
       <spotLight position={[-2.5, 3, -2]} angle={0.6} penumbra={0.9} intensity={2.2} color="#f1f5f9" />
