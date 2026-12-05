@@ -6,6 +6,10 @@
   publish = "dist"
   functions = "netlify/functions"
 
+[build.environment]
+  # Node 18 is end-of-life; Netlify warned it also limits newer features
+  NODE_VERSION = "22"
+
 [functions]
   node_bundler = "esbuild"
 
