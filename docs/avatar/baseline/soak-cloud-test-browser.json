@@ -1,0 +1,139 @@
+{
+  "label": "cloud-test-browser",
+  "minutes": 6,
+  "recorded": "2026-12-05T16:27:46.762Z",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.8010.12 Safari/537.36",
+  "first": {
+    "minute": 0,
+    "heapMb": 25.7,
+    "geometries": 39,
+    "textures": 29,
+    "actions": 1,
+    "inUse": 1,
+    "bindings": 201,
+    "active": 0,
+    "tier": "low",
+    "fps": 3
+  },
+  "last": {
+    "minute": 6,
+    "heapMb": 26.7,
+    "geometries": 39,
+    "textures": 29,
+    "actions": 1,
+    "inUse": 1,
+    "bindings": 201,
+    "active": 0,
+    "tier": "low",
+    "fps": 3
+  },
+  "heapPer10Min": null,
+  "beforeRemount": {
+    "heapMb": 26.7,
+    "geometries": 39,
+    "textures": 29,
+    "actions": 1,
+    "inUse": 1,
+    "bindings": 201,
+    "active": 0,
+    "tier": "low",
+    "fps": 3
+  },
+  "afterRemount": {
+    "heapMb": 27.2,
+    "geometries": 39,
+    "textures": 29,
+    "actions": 1,
+    "inUse": 1,
+    "bindings": 201,
+    "active": 0,
+    "tier": "low",
+    "fps": 4
+  },
+  "samples": [
+    {
+      "minute": 0,
+      "heapMb": 25.7,
+      "geometries": 39,
+      "textures": 29,
+      "actions": 1,
+      "inUse": 1,
+      "bindings": 201,
+      "active": 0,
+      "tier": "low",
+      "fps": 3
+    },
+    {
+      "minute": 1,
+      "heapMb": 26.2,
+      "geometries": 39,
+      "textures": 29,
+      "actions": 1,
+      "inUse": 1,
+      "bindings": 201,
+      "active": 0,
+      "tier": "low",
+      "fps": 4
+    },
+    {
+      "minute": 2,
+      "heapMb": 26.4,
+      "geometries": 39,
+      "textures": 29,
+      "actions": 1,
+      "inUse": 1,
+      "bindings": 201,
+      "active": 0,
+      "tier": "low",
+      "fps": 3
+    },
+    {
+      "minute": 3,
+      "heapMb": 26.7,
+      "geometries": 39,
+      "textures": 29,
+      "actions": 1,
+      "inUse": 1,
+      "bindings": 201,
+      "active": 0,
+      "tier": "low",
+      "fps": 3
+    },
+    {
+      "minute": 4,
+      "heapMb": 26.5,
+      "geometries": 39,
+      "textures": 29,
+      "actions": 1,
+      "inUse": 1,
+      "bindings": 201,
+      "active": 0,
+      "tier": "low",
+      "fps": 3
+    },
+    {
+      "minute": 5,
+      "heapMb": 26.6,
+      "geometries": 39,
+      "textures": 29,
+      "actions": 1,
+      "inUse": 1,
+      "bindings": 201,
+      "active": 0,
+      "tier": "low",
+      "fps": 3
+    },
+    {
+      "minute": 6,
+      "heapMb": 26.7,
+      "geometries": 39,
+      "textures": 29,
+      "actions": 1,
+      "inUse": 1,
+      "bindings": 201,
+      "active": 0,
+      "tier": "low",
+      "fps": 3
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { Leva } from 'leva'
 import { Suspense, useEffect, useRef } from 'react'
 import { useChat } from './hooks/useChat'
 import { Experience } from './components/Experience'
+import { DebugStats } from './components/DebugStats'
 import { UI } from './components/UI'
 import ErrorBoundary from './components/ErrorBoundary'
 
@@ -26,6 +27,7 @@ function App() {
       <Loader />
       <Leva hidden />
       <UI />
+      {typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug') && <DebugStats />}
       <ErrorBoundary
         fallback={
           <div className='fixed inset-0 grid place-items-center p-6 text-center text-white/80'>

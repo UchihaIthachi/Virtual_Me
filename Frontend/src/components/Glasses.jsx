@@ -73,4 +73,17 @@ export function useGlasses(nodes, visible) {
   useEffect(() => {
     glasses.visible = visible
   }, [visible, glasses])
+
+  // When the avatar is removed, free the glasses' 5 geometries and 2 materials.
+  // (Found by the remount test: every remount used to leave 5 geometries behind.)
+  useEffect(
+    () => () => {
+      const seen = new Set()
+      glasses.traverse((o) => {
+        if (o.geometry && !seen.has(o.geometry)) seen.add(o.geometry) && o.geometry.dispose()
+        if (o.material && !seen.has(o.material)) seen.add(o.material) && o.material.dispose()
+      })
+    },
+    [glasses]
+  )
 }

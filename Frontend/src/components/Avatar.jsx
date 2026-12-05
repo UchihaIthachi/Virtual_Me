@@ -75,7 +75,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   // ?debug in the URL exposes gestures for tuning from the console
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('debug')) {
-      window.__vm = { GESTURES, nodes, play: (name) => comp.request(name, { source: 'button' }), reaction: () => reaction.current, notes: events.notes, compositor: comp, state: () => convo.current, gaze, lips: () => ({ ...lips.weights }), mouthClass: () => visemeInfo()?.klass || null }
+      window.__vm = { GESTURES, nodes, play: (name) => comp.request(name, { source: 'button' }), reaction: () => reaction.current, notes: events.notes, compositor: comp, state: () => convo.current, gaze, lips: () => ({ ...lips.weights }), mouthClass: () => visemeInfo()?.klass || null, mixerStats: () => ({ actions: mixer.stats.actions.total, inUse: mixer.stats.actions.inUse, bindings: mixer.stats.bindings.total }) }
     }
   }, [])
   const talk = useRef(0)

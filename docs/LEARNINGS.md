@@ -2,6 +2,17 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Avatar plan, Phase 6: speed and stability)
+
+- **Adaptive quality** (`lib/quality.js` + drei `PerformanceMonitor` in `Experience.jsx`). Three steps: **high** (pixel ratio up to 2, mirror floor, shadows) → **medium** (1.5, plain floor) → **low** (1, no cast shadows). Phones and small machines (touch, ≤ 4 GB or ≤ 4 cores) start on medium; others on high. Under about 32 fps it steps down, above 55 back up, never above where it started; after flipping 3 times it stays on the lower step. Face textures and face animation are never reduced.
+- **Why the mirror goes first:** `MeshReflectorMaterial` draws the whole scene a second time. Before this, every device paid for it, and nothing capped the pixel ratio beyond R3F's default of 2.
+- **Readout:** add `?debug` to the address: frame rate, frame time (median and 95%), quality step, pixel ratio, draw calls, triangles, geometries, textures, JS memory. Draw calls count every pass of a frame (`gl.info.autoReset = false` in debug).
+- **Leak found and fixed:** every remount of the avatar left **5 geometries** behind (39 → 139 after 20 remounts). They were the code-made glasses (`Glasses.jsx`: rim, lens, two arms, bridge), never disposed. Now freed when the avatar is removed; 20 remounts: 39 → 39. In practice a remount only happens when the persona changes, so the impact was small, but it grew without limit.
+- **Soak test:** `cd tests && SOAK_MIN=30 LABEL=laptop npm run soak` (not part of `npm test`). Gestures, questions and interruptions non-stop; memory sampled each minute after a forced GC; then 20 remounts. Pass rules: geometries, textures, animation actions and bindings identical at the end; back to the start after the remounts; with 15+ minutes, heap growth under 2 MB per 10 minutes after minute 5.
+- **Result in the cloud test browser, 6 minutes** (`docs/avatar/baseline/soak-cloud-test-browser.json`): geometries 39, textures 29, actions 1, bindings 201, all unchanged; JS heap 25.7 → 26.7 MB, flat from minute 3. Six minutes is too short for the growth rule; the 30-minute run is for your laptop.
+- **Not measured here:** real frame rates. The test browser renders at 2–4 fps in software, so the scene always drops to "low" there. Asset optimisation was not needed (2.9 MB model, 14.6k triangles) and not done.
+- Tests: `unit-quality.spec.js` (4): suite **183 passed, 3 skipped**.
+
 ## 2026-12-05 (Avatar plan, Phase 5: lip sync and emphasis)
 
 - **Before:** exactly one mouth shape at a time at 70%, the same for every voice, whether its timing was exact or a guess.
