@@ -174,7 +174,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   const { nodes, materials, scene } = useGLTF(model, DRACO)
   const MORPH_KEYS = useMemo(() => Object.keys(nodes.EyeLeft.morphTargetDictionary).concat(Object.keys(nodes.Wolf3D_Head.morphTargetDictionary)).filter((k, i, a) => a.indexOf(k) === i), [nodes])
 
-  const { message, loading, poke, look: lookId, glasses } = useChat()
+  const { message, loading, poke, look: lookId, glasses, display, stageFull } = useChat()
   const look = useRef({ x: 0, y: 0 })
 
   // outfit / style: recolor the model's own materials (keeps folds and shading)
@@ -227,6 +227,14 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
       setTimeout(() => setWinkLeft(false), 450)
     }
   }, [message])
+
+  // a new panel on the stage: look and gesture toward it (not in the bubble view)
+  const lastPanel = useRef(null)
+  useEffect(() => {
+    const key = display ? `${display.type}:${display.title}` : null
+    if (key && key !== lastPanel.current && !stageFull) gesture.current = { name: 'point', start: performance.now() }
+    lastPanel.current = key
+  }, [display, stageFull])
 
   // thinking pose while waiting for the answer
   useEffect(() => {

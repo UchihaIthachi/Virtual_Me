@@ -89,3 +89,9 @@ body::after {
   mask-composite: exclude;
   pointer-events: none;
 }
+
+/* full-screen stage panel: bigger, easier to read from a distance */
+.stage-big li,
+.stage-big p { font-size: 1.15rem; line-height: 1.6; }
+.stage-big ol, .stage-big ul { gap: 0.9rem; display: grid; }
+.stage-big .font-mono { font-size: 0.95rem; }

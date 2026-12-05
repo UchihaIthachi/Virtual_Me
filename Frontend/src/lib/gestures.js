@@ -77,6 +77,21 @@ export const GESTURES = {
       if (b.Head) b.Head.rotation.y += Math.sin(t * 2.2) * 0.45 * env(p)
     },
   },
+  // looks and gestures toward the stage panel on the right of the screen.
+  // Axes found by screenshots: Head +y = look screen right; LeftArm is the arm on
+  // screen right, -x raises it outward, +z brings it forward.
+  point: {
+    dur: 2.4,
+    apply(b, p) {
+      const k = ease(p)
+      if (b.Head) b.Head.rotation.y += 0.4 * k
+      if (b.LeftArm) {
+        b.LeftArm.rotation.x -= 0.75 * k
+        b.LeftArm.rotation.z += 0.3 * k
+      }
+      if (b.LeftForeArm) b.LeftForeArm.rotation.x -= 0.25 * k
+    },
+  },
   lean: {
     dur: 2.2,
     apply(b, p) {

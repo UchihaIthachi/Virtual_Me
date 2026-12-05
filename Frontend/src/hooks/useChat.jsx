@@ -21,7 +21,23 @@ export const ChatProvider = ({ children }) => {
   const [lastActive, setLastActive] = useState(() => Date.now())
   const busy = useRef(false)
   const request = useRef(null) // AbortController of the answer being fetched
-  const [display, setDisplay] = useState(null) // panel from the agent (steps / stat / timeline / diagram)
+  const [display, setDisplayState] = useState(null) // panel on the stage (steps / stat / timeline / diagram)
+  const [panels, setPanels] = useState([]) // every panel from this conversation, newest last (history tray)
+  const [mode, setMode] = useState('talk') // talk | explain | lab | learn
+  const [stageFull, setStageFull] = useState(false) // panel full screen, avatar as a small bubble
+  // showing a new panel also files it in the history tray
+  const setDisplay = useCallback((d) => {
+    setDisplayState(d)
+    if (!d) {
+      setStageFull(false)
+      return
+    }
+    setPanels((list) => {
+      const key = `${d.type}:${d.title}`
+      const rest = list.filter((p) => p.key !== key)
+      return [...rest, { key, display: d }].slice(-12)
+    })
+  }, [])
   const [look, setLookState] = useState(() => {
     try {
       return localStorage.getItem('vm.look') || 'dev'
@@ -62,7 +78,8 @@ export const ChatProvider = ({ children }) => {
     request.current = null
     stopSpeaking()
     stopLaugh()
-    setDisplay(null)
+    setDisplayState(null) // the panel goes, its history stays in the tray
+    setStageFull(false)
     setQueue([])
     setMessage(null)
     setLoading(false)
@@ -191,7 +208,7 @@ export const ChatProvider = ({ children }) => {
   }, [queue, message])
 
   return (
-    <ChatContext.Provider value={{ display, setDisplay, chat, say, poke, message, loading, cameraZoomed, setCameraZoomed, log, stop, lastActive, look, setLook, glasses, setGlasses, view, setView, persona, setPersona, P: PERSONAS[persona] }}>
+    <ChatContext.Provider value={{ display, setDisplay, panels, mode, setMode, stageFull, setStageFull, idle: !message && queue.length === 0 && !loading, chat, say, poke, message, loading, cameraZoomed, setCameraZoomed, log, stop, lastActive, look, setLook, glasses, setGlasses, view, setView, persona, setPersona, P: PERSONAS[persona] }}>
       {children}
     </ChatContext.Provider>
   )

@@ -2,6 +2,12 @@
 // the Stage 3 "stage panels"). Renders ONLY validated, data-only specs from the
 // server (steps / stat / timeline / diagram): no HTML, no links, no code.
 
+import { lazy, Suspense } from 'react'
+
+// heavy renderers load only when such a panel appears
+const MermaidDiagram = lazy(() => import('./stage/MermaidDiagram').then((m) => ({ default: m.MermaidDiagram })))
+const EChart = lazy(() => import('./stage/EChart').then((m) => ({ default: m.EChart })))
+
 const BADGE = {
   portfolio_fact: { text: 'From his portfolio', cls: 'bg-emerald-400/15 text-emerald-200' },
   explanation: { text: 'Explanation', cls: 'bg-sky-400/15 text-sky-200' },
@@ -83,8 +89,34 @@ export function describeDisplay(d) {
   if (d.type === 'timeline') return `${d.title}: ${d.items.map((x) => `${x.when}, ${x.what}`).join('; ')}`
   if (d.type === 'stat') return `${d.title}: ${d.value}, ${d.label}`
   if (d.type === 'diagram') return `${d.title}: ${d.edges.map((e) => `${e.from} to ${e.to}${e.label ? ` (${e.label})` : ''}`).join('; ')}`
+  if (d.type === 'chart') return `${d.title}: ${d.note || ''}`
   return d.title || ''
 }
+
+/** Just the content of a panel (used by the stage panel and its full-screen view). */
+export function DisplayBody({ display, big }) {
+  if (!display) return null
+  const loading = <div className='h-24 animate-pulse rounded-xl bg-white/[0.04]' aria-hidden />
+  return (
+    <>
+      {display.type === 'steps' && <Steps items={display.items} />}
+      {display.type === 'timeline' && <Timeline items={display.items} />}
+      {display.type === 'stat' && <Stat value={display.value} label={display.label} />}
+      {display.type === 'diagram' && (
+        <Suspense fallback={loading}>
+          <MermaidDiagram nodes={display.nodes} edges={display.edges} vertical={!big} fallback={<Diagram nodes={display.nodes} edges={display.edges} />} />
+        </Suspense>
+      )}
+      {display.type === 'chart' && Array.isArray(display.categories) && Array.isArray(display.series) && (
+        <Suspense fallback={loading}>
+          <EChart chart={display} big={big} />
+        </Suspense>
+      )}
+    </>
+  )
+}
+
+export const badgeFor = (provenance) => BADGE[provenance] || BADGE.explanation
 
 export function DisplayCard({ display, onClose, compact }) {
   if (!display) return null

@@ -2,6 +2,25 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2026-12-05 (Stage 3, second slice: point, diagrams, dashboards)
+
+- **Point gesture** (`lib/gestures.js` `point`, 2.4 s): head turns toward the panel (+0.4 rad Y) and the left arm lifts and swings out (`LeftArm` x -0.75, z +0.3; `LeftForeArm` x -0.25). The axes were found by trying variants and screenshotting (`window.__vm.GESTURES` can be overridden live). `Avatar.jsx` plays it once whenever a *new* panel appears (a `lastPanel` ref); not in bubble view, where the arm is off screen.
+- **Real diagrams with Mermaid 12.3.0** (`components/stage/MermaidDiagram.jsx`): the agent's `{nodes, edges}` become Mermaid text in our code (`toMermaid`, labels escaped), so the model never writes Mermaid. `securityLevel: 'strict'`, `htmlLabels: false`. Loaded with `import('mermaid')` only when a diagram panel shows (own chunks, not in the first load). If it fails, the old list diagram shows instead.
+- **Template dashboards with ECharts 6.1.0** (`components/stage/EChart.jsx`): core + bar chart + grid/legend/tooltip + SVG renderer only, lazy-loaded. Horizontal stacked bars, `role="img"` with a text summary for screen readers, a text list if loading fails. Bigger in full screen.
+- **Charts come only from data, never from the model.** `beats.mjs` still refuses `type: chart` from the LLM. The portfolio builds the open-source chart itself (`ossChart`: PRs per project, merged vs in review, from the portfolio's own open-source entries) and sends it when the visitor asks about open source and the model gave no panel. Labelled *From his portfolio*, with sources. 22 agent unit tests.
+- Chart height is 24 px per project + 44, so 8 projects fit the half-screen panel without scrolling.
+- Tests: `stage3.spec.js` now also checks the Mermaid SVG and the ECharts image: suite **50/50**.
+
+## 2026-12-05 (Stage 3, first slice: studio)
+
+- **One stage panel** (`components/stage/StagePanel.jsx`) replaces the floating card: the current panel, a **history tray** ("Earlier in this chat": every panel of the conversation, click to bring one back), a close button and **full screen**. Agent panels and the Lab share it.
+- **Full screen:** the panel fills the screen with bigger text and the 3D canvas shrinks into a **round bubble** in the corner (`App.jsx` wraps the Canvas; R3F resizes with its container). A dedicated `bubble` camera view frames head and shoulders; the previous view comes back on exit.
+- **Modes** above the suggestions: **Talk** (topics as before), **Explain** (explain-style questions; on desktop an empty stage panel invites "how does X work"), **Lab** (simulation), **Learn** (shown as "soon": quizzes come in Stage 5).
+- **Lab: FIX order lifecycle** (`lib/sim/fixLifecycle.js`, pure + unit-tested; `components/stage/SimPanel.jsx`): NewOrderSingle → risk checks → journal → exchange → ack → partial fill → fill. **Exchange outage** scenario: missed heartbeats → TestRequest → session down, order held → Logon → ResendRequest replays from the journal → fills. Play / Pause / Step / Reset, choose the scenario first or **Inject outage now** while the order is still on its way (only before the exchange acks). Node lights and order state update per step.
+- **Narration:** with Narrate on, the avatar says each step and the next one starts when it has finished talking (`idle` from `useChat`); off, steps run every 1.1 s.
+- Labelled **Simulation**; generic textbook FIX only (no real firm's design or numbers).
+- Tests: `stage3.spec.js` (tray, full screen bubble, modes, Lab outage run, inject outage) + `unit-sim.spec.js`: suite **48/48**.
+
 ## 2026-12-05 (clean-up)
 
 - **One package manager: npm.** `yarn.lock` and `pnpm-lock.yaml` (both from the 2024 init) replaced by `package-lock.json`; tests install with `npm ci`.

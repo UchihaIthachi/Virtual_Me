@@ -1,12 +1,26 @@
 import { Loader } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { Leva } from 'leva'
-import { Suspense } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
+import { useChat } from './hooks/useChat'
 import { Experience } from './components/Experience'
 import { UI } from './components/UI'
 import ErrorBoundary from './components/ErrorBoundary'
 
 function App() {
+  // full-screen panel: the 3D avatar shrinks into a round bubble in the corner (face view)
+  const { stageFull, view, setView } = useChat()
+  const before = useRef(null)
+  useEffect(() => {
+    if (stageFull) {
+      before.current = view
+      setView('face')
+    } else if (before.current) {
+      setView(before.current)
+      before.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stageFull])
   return (
     <>
       <Loader />
@@ -19,11 +33,17 @@ function App() {
           </div>
         }
       >
-        <Canvas shadows camera={{ position: [0, 0, 1], fov: 40 }}>
-          <Suspense fallback={null}>
-            <Experience />
-          </Suspense>
-        </Canvas>
+        <div
+          data-testid='avatar-stage'
+          className={stageFull ? 'fixed bottom-28 right-5 z-50 h-36 w-36 overflow-hidden rounded-full shadow-2xl ring-2 ring-white/25 sm:h-44 sm:w-44' : 'absolute inset-0'}
+          style={{ transition: 'all .35s ease' }}
+        >
+          <Canvas shadows camera={{ position: [0, 0, 1], fov: 40 }}>
+            <Suspense fallback={null}>
+              <Experience />
+            </Suspense>
+          </Canvas>
+        </div>
       </ErrorBoundary>
     </>
   )
