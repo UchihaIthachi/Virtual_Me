@@ -12,14 +12,14 @@ Every component in [ROADMAP.md](ROADMAP.md) mapped to the actual code. Checked b
 | Answer without any LLM | EXISTS | `chat.mjs` falls back to the knowledge pack (`fallback: no-key / cooldown / limit / models-failed`); Virtual Me `lib/local.js` answers greetings/tricks locally | — |
 | Provider rotation + cooldown | EXISTS | `chat.mjs` `PROVIDERS`, per-provider/model cooldown | Lists **Cerebras** and **GitHub Models**, both gone as free tiers in 2026 → remove |
 | Per-IP + daily limits | PARTIAL | `chat.mjs` 12 req / 10 min per IP, `CHAT_DAILY_CAP` 800; in memory per function instance | Not durable across instances; no per-provider budget; no concurrency cap |
-| Budget manager | MISSING | — | Stage 2 (design in Stage 0) |
+| Budget manager | PARTIAL (Dec 2026) | agent: per-IP, daily cap, 1 active request per visitor, deadlines (in memory per instance) | Durable counters (Netlify Blobs) if traffic grows |
 | Proxy `/api/ask` | EXISTS | `Frontend/netlify/functions/ask.mjs`: input ≤ 500 chars, history 8 × 800, 30 s timeout, persona gated by env | — |
 | Streaming to the browser | EXISTS (Dec 2026) | Portfolio already streams NDJSON (`sources`, `delta`, `done`); **`ask.mjs` buffers the whole stream** (`res.text()`) and returns one JSON | Pass deltas through → enables sentence-by-sentence speech (Stage 1) |
-| Sources / provenance data | PARTIAL | Portfolio sends `{t:"sources"}`; `ask.mjs` drops it | Forward sources; claim-level provenance is Stage 2 |
-| Mood / gesture choice | EXISTS | `ask.mjs` `mood()` regex on question + answer | Replaced by beats in Stage 2 |
+| Sources / provenance data | EXISTS (Dec 2026) | every beat carries `sources` + `provenance`; facts without a source are dropped server-side | — |
+| Mood / gesture choice | EXISTS | the agent picks emotion + gesture per beat; `mood()` regex remains for the fallback path | — |
 | Origin check | EXISTS | `ask.mjs` `allowedOrigin()`: this site, its deploy previews, localhost (Dec 2026) | — |
-| Agent loop, tool registry, beats | MISSING | — | Stage 2 |
-| Provider adapter (common interface) | PARTIAL | `chat.mjs` uses OpenAI-compatible calls for all providers | Extract into a module shared by `/api/agent` |
+| Agent, beats | EXISTS (Dec 2026) | portfolio `netlify/functions/agent.mjs` + `netlify/shared/beats.mjs`; Virtual Me `ask.mjs` uses it with fallback | Multi-step tool loop only with research (Stage 5) |
+| Provider adapter (common interface) | EXISTS (Dec 2026) | portfolio `netlify/shared/llm.mjs`, used by `/api/chat` and `/api/agent` | — |
 | Owner mode / endpoints | MISSING | — | Stage 5 |
 | Web research, books, memory | MISSING | — | Stage 5 |
 
@@ -90,7 +90,7 @@ No restructuring of the working app: each step lands in the current folders.
 5. ✅ `lib/emotion.js`: emotion engine in `Avatar.jsx` (weighted blend, decay, saccades, breathing).
 6. ✅ (beta) Barge-in by typing / mic tap / Esc, plus `lib/handsfree.js` Silero VAD + echo-cancellation check → hands-free barge-in on desktop; tap/Esc everywhere.
 
-### Stage 2 (Mar): Thinking
+### Stage 2 (Mar): Thinking  ✅ first version done 5 Dec 2026 (see LEARNINGS: agent on the portfolio site, single call + server-side retrieval)
 `/api/agent` (new function) with provider adapter + budget manager + tool registry (`ask_portfolio`, `show_display`), beat schema validated server-side, provenance check, failure classes; `ask.mjs` stays as the fallback path; agent eval set in `Frontend/tests/eval/`.
 
 ### Stage 3 (Apr–May): Studio MVP

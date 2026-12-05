@@ -21,6 +21,7 @@ export const ChatProvider = ({ children }) => {
   const [lastActive, setLastActive] = useState(() => Date.now())
   const busy = useRef(false)
   const request = useRef(null) // AbortController of the answer being fetched
+  const [display, setDisplay] = useState(null) // panel from the agent (steps / stat / timeline / diagram)
   const [look, setLookState] = useState(() => {
     try {
       return localStorage.getItem('vm.look') || 'dev'
@@ -61,6 +62,7 @@ export const ChatProvider = ({ children }) => {
     request.current = null
     stopSpeaking()
     stopLaugh()
+    setDisplay(null)
     setQueue([])
     setMessage(null)
     setLoading(false)
@@ -163,6 +165,8 @@ export const ChatProvider = ({ children }) => {
       return
     }
     setMessage(next)
+    // a panel appears with the sentence that talks about it
+    if (next.show) setDisplay({ ...next.show, provenance: next.provenance || 'portfolio_fact' })
     // the transcript only gets sentences that were actually spoken: an answer cut
     // off by a new question keeps just its spoken part (one entry per answer)
     if (next.logPart) {
@@ -181,7 +185,7 @@ export const ChatProvider = ({ children }) => {
   }, [queue, message])
 
   return (
-    <ChatContext.Provider value={{ chat, say, poke, message, loading, cameraZoomed, setCameraZoomed, log, stop, lastActive, look, setLook, glasses, setGlasses, view, setView, persona, setPersona, P: PERSONAS[persona] }}>
+    <ChatContext.Provider value={{ display, setDisplay, chat, say, poke, message, loading, cameraZoomed, setCameraZoomed, log, stop, lastActive, look, setLook, glasses, setGlasses, view, setView, persona, setPersona, P: PERSONAS[persona] }}>
       {children}
     </ChatContext.Provider>
   )
