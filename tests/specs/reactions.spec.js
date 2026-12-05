@@ -49,3 +49,42 @@ test('buttons: Laugh and Proud stay in place; Jump is the only one that plays a 
   await rail.locator('button[title="Jump"]').click()
   await expect.poll(() => reaction(page)).toMatchObject({ clipPlaying: 'jump', source: 'button' })
 })
+
+// Phase 2: gestures go through the compositor (lib/compositor.js)
+const comp = (page) => page.evaluate(() => window.__vm.compositor.snapshot())
+
+test('a gesture really moves the arm, ends by itself and leaves nothing running', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'same code path; the rail is desktop-only')
+  await page.goto('/?debug')
+  await page.waitForFunction(() => window.__vm?.nodes?.Hips, null, { timeout: 60_000 })
+  const arm = () => page.evaluate(() => window.__vm.nodes.RightArm.rotation.x)
+  const rest = await arm()
+  await page.getByLabel('Actions and emotions').last().locator('button[title="Wave"]').click()
+  await expect.poll(async () => (await comp(page)).active.map((a) => a.id)).toContain('wave')
+  await expect.poll(async () => Math.abs((await arm()) - rest)).toBeGreaterThan(0.5)
+  await expect.poll(async () => (await comp(page)).active.length, { timeout: 15_000 }).toBe(0)
+  expect((await comp(page)).log.filter((l) => l.id === 'wave').map((l) => l.event)).toEqual(['accepted', 'done'])
+})
+
+test('pressing buttons quickly never leaves a stuck or doubled gesture', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'same code path; the rail is desktop-only')
+  await page.goto('/?debug')
+  await page.waitForFunction(() => window.__vm?.nodes?.Hips, null, { timeout: 60_000 })
+  const rail = page.getByLabel('Actions and emotions').last()
+  for (const b of ['Wave', 'Shrug', 'Nod', 'Bow', 'Wave', 'No', 'Look', 'Shrug']) {
+    await rail.locator(`button[title="${b}"]`).click()
+    await page.waitForTimeout(250)
+    const act = (await comp(page)).active.filter((a) => a.state === 'active').map((a) => a.id)
+    expect(new Set(act).size).toBe(act.length)
+  }
+  await expect.poll(async () => (await comp(page)).active.length, { timeout: 20_000 }).toBe(0)
+  const log = (await comp(page)).log
+  expect(log.some((l) => l.event === 'interrupt')).toBe(true) // each press starts a new turn and fades the old gesture
+})
+
+test('an unknown gesture from the server is refused; the answer is still shown', async ({ page }) => {
+  await ask(page, nd([{ t: 'say', text: 'Here you go.', facialExpression: 'smile', animation: 'idle', gesture: 'backflip' }, { t: 'done' }]))
+  await expect(page.getByText('Here you go.').first()).toBeVisible()
+  await expect.poll(() => reaction(page)).toMatchObject({ emotion: 'smile', gesture: null })
+  expect((await comp(page)).active.length).toBe(0)
+})

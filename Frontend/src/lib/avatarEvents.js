@@ -9,6 +9,8 @@
 //   size      small (default) · medium · big      → strength of the face
 //   gesture   one known code gesture + scale, or null
 //   clip      a full-body clip, only for button easter eggs; otherwise null
+// Whether the gesture then really runs (cooldown, conflicts) is decided by
+// lib/compositor.js against the action list in lib/actions.js.
 //
 // Rules: emotion never forces a body clip. Old clip names are translated here
 // and nowhere else. Unknown values are dropped and noted, never guessed.
@@ -24,13 +26,10 @@ export const SOURCES = ['server', 'local', 'button', 'avatar']
 const BUTTON_CLIPS = ['jump']
 // old clip names that now mean "an emotion", never a clip
 const CLIP_AS_EMOTION = { happy: true, sad: true, loser: true }
-// minimum gap before the same gesture may run again (ms)
-const COOLDOWN = { nodSmall: 5000, yes: 180000 }
 const BIG_GAP_MS = 180000 // a big reaction at most once per 3 minutes
 
 export function createNormaliser({ now = () => performance.now() } = {}) {
   let lastBig = -Infinity
-  const lastGesture = new Map()
   const notes = [] // dropped or changed values, newest last (kept short; read by tests and ?debug)
   const note = (text) => {
     notes.push(text)
@@ -103,11 +102,6 @@ export function createNormaliser({ now = () => performance.now() } = {}) {
       else if (size === 'medium' && (emotion === 'smile' || emotion === 'proud')) gesture = 'nodSmall'
       else if (size === 'medium' && emotion === 'sad') gesture = 'tilt'
     }
-    if (gesture && COOLDOWN[gesture] && !button) {
-      if (t - (lastGesture.get(gesture) ?? -Infinity) < COOLDOWN[gesture]) gesture = null
-      else lastGesture.set(gesture, t)
-    }
-
     return {
       source,
       emotion,

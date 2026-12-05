@@ -8,6 +8,8 @@ import { useChat } from '../hooks/useChat'
 import { VISEMES, currentViseme, isMuted, isSpeaking } from '../lib/voice'
 import { playLaugh } from '../lib/laugh'
 import { createNormaliser } from '../lib/avatarEvents'
+import { createCompositor } from '../lib/compositor'
+import { currentTurn } from '../lib/conversation'
 import { GESTURES, talkSway } from '../lib/gestures'
 import { breath, createEmotionEngine } from '../lib/emotion'
 import { MOUTH, REST, facialExpressions } from '../lib/expressions'
@@ -21,9 +23,6 @@ const DRACO = '/draco/'
 
 
 let setupMode = false
-// bones a code gesture may touch (used to play a gesture at reduced size)
-const SCALED = ['Head', 'Spine', 'Spine1', 'Spine2', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm']
-const before = SCALED.map(() => new THREE.Euler())
 
 export function Avatar({ model = '/models/me.glb', ...props }) {
   // the persona's model (see lib/persona.js); same rig for every persona
@@ -50,7 +49,9 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   }, [lookId, materials, originals])
   const lookDef = LOOKS.find((x) => x.id === lookId) || LOOKS[0]
   useGlasses(nodes, glasses)
-  const gesture = useRef(null) // { name, start, scale }
+  // every body movement added on top of the clip goes through the compositor:
+  // it checks the action list, resolves conflicts and fades cancelled actions out
+  const comp = useMemo(() => createCompositor(), [])
   // every message goes through one doorway (lib/avatarEvents.js): old clip names
   // become an emotion + size there; unknown values are dropped
   const events = useMemo(() => createNormaliser(), [])
@@ -59,10 +60,22 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   // ?debug in the URL exposes gestures for tuning from the console
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('debug')) {
-      window.__vm = { GESTURES, nodes, play: (name) => (gesture.current = { name, start: performance.now() }), reaction: () => reaction.current, notes: events.notes }
+      window.__vm = { GESTURES, nodes, play: (name) => comp.request(name, { source: 'button' }), reaction: () => reaction.current, notes: events.notes, compositor: comp, state: () => convo.current }
     }
   }, [])
   const talk = useRef(0)
+  const thinkTimer = useRef(null)
+  const gazeShare = useRef(1)
+  // one value for "what is he doing": idle · thinking · speaking (listening comes with Phase 3)
+  const convo = useRef('idle')
+  // a new turn (the visitor asked again, pressed Stop or a button): whatever was
+  // still playing from the old turn fades out quickly
+  const turnSeen = useRef(currentTurn())
+  const syncTurn = () => {
+    if (turnSeen.current === currentTurn()) return
+    turnSeen.current = currentTurn()
+    comp.interrupt('new turn')
+  }
 
   // each reply sets the mood; speaking itself is handled by lib/voice
   useEffect(() => {
@@ -72,6 +85,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
       setFacialExpression(loading ? 'default' : '')
       return
     }
+    syncTurn() // before this message's own gesture is requested
     const ev = events.normalise(message)
     reaction.current = { ...ev, clipPlaying: ev.clip && animations.find((a) => a.name === ev.clip) ? ev.clip : 'idle' }
     // a full-body clip only for button easter eggs; emotions never force one
@@ -82,8 +96,9 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     // streamed answers arrive sentence by sentence: only a sentence WITH a gesture
     // starts a new one, so the first sentence's gesture isn't cut off by the second
     if (ev.gesture) {
-      gesture.current = { name: ev.gesture, start: performance.now(), scale: ev.gestureScale }
-      if (ev.laughSound) playLaugh({ muted: isMuted() })
+      const res = comp.request(ev.gesture, { source: ev.source, scale: ev.gestureScale })
+      reaction.current.gesture = res.ok ? res.id : null // what really runs (may be the fallback, or nothing)
+      if (ev.laughSound && res.ok) playLaugh({ muted: isMuted() })
     }
     // a new sentence: eyebrows lift a little and the eyes come back to the viewer
     emo.browFlash()
@@ -98,7 +113,8 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   const lastPanel = useRef(null)
   useEffect(() => {
     const key = display ? `${display.type}:${display.title}` : null
-    if (key && key !== lastPanel.current && !stageFull) gesture.current = { name: 'point', start: performance.now() }
+    if (key && key !== lastPanel.current && !stageFull) comp.request('point', { source: 'avatar' })
+    if (!key) comp.cancel('point', 'target-gone') // the panel closed while he was pointing at it
     lastPanel.current = key
   }, [display, stageFull])
 
@@ -107,14 +123,28 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     if (loading && !message) {
       strength.current = 1
       setFacialExpression('thinking')
-      gesture.current = { name: 'think', start: performance.now() }
-    } else if (!message && gesture.current?.name === 'think') {
-      gesture.current = null
-      setFacialExpression('')
+      thinkTimer.current = setTimeout(() => comp.request('think', { source: 'avatar' }), 1500) // only if the wait is long
+    } else {
+      clearTimeout(thinkTimer.current)
+      comp.release('think') // finish the pose, don't cut it
+      if (!message) setFacialExpression('')
     }
+    return () => clearTimeout(thinkTimer.current)
   }, [loading])
 
-  const { animations } = useGLTF('/models/animations.glb', DRACO)
+  const { animations: rawClips } = useGLTF('/models/animations.glb', DRACO)
+  // The clip file has tracks for bones that are not in the rendered skeleton
+  // (15 end-bones such as HeadTop_End_end, and the Armature wrapper). They never
+  // moved anything and only logged "node not found" errors, so they are left out.
+  // Only tracks for Hips and the bones under it are kept. Nothing visible changes.
+  const animations = useMemo(
+    () =>
+      rawClips.map((clip) => {
+        const kept = clip.tracks.filter((t) => nodes.Hips.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))))
+        return kept.length === clip.tracks.length ? clip : new THREE.AnimationClip(clip.name, clip.duration, kept)
+      }),
+    [rawClips, nodes]
+  )
 
   const group = useRef()
   const { actions, mixer } = useAnimations(animations, group)
@@ -124,13 +154,27 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
       : animations[0].name // Check if Idle animation exists otherwise use first animation
   )
 
+  // Clip changes blend from the current pose. A clip that is still playing (for
+  // example idle fading out) is faded back in from where it is, never restarted.
   useEffect(() => {
-    actions[animation]
-      .reset()
-      .fadeIn(mixer.stats.actions.inUse === 0 ? 0 : 0.5)
-      .play()
-    return () => actions[animation].fadeOut(0.5)
+    const next = actions[animation]
+    // nothing playing yet (first load): no fade, or he would blend in from a T-pose
+    const secs = mixer.stats.actions.inUse === 0 ? 0 : animation === 'idle' ? 0.5 : 0.25 // into a reaction: quick; back to idle: slower
+    if (!next.isRunning() || next.getEffectiveWeight() === 0) next.reset()
+    next.setEffectiveTimeScale(1).fadeIn(secs).play()
+    return () => next.fadeOut(0.5)
   }, [animation])
+
+  // leaving the page or swapping the model: stop everything, leave no timers or cached actions
+  useEffect(() => {
+    comp.resume()
+    return () => {
+      comp.dispose()
+      clearTimeout(thinkTimer.current)
+      mixer.stopAllAction()
+      mixer.uncacheRoot(mixer.getRoot())
+    }
+  }, [comp, mixer])
 
   const [blink, setBlink] = useState(false)
   const [winkLeft, setWinkLeft] = useState(false)
@@ -170,42 +214,39 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   }
 
   useFrame((state, delta) => {
-    // head (and a little of the neck) turns toward the cursor, on top of the animation
+    // The clip has just set the pose (drei's mixer runs before this). Everything
+    // below ADDS to it, in this order, and comp.end() clamps the total per bone.
     if (!setupMode && nodes.Head) {
+      const speaking = isSpeaking()
+      const st = speaking ? 'speaking' : loading && !message ? 'thinking' : 'idle'
+      if (st !== convo.current) {
+        comp.log.push({ t: Math.round(performance.now()), id: '*', event: 'state', reason: `${convo.current} → ${st}` })
+        convo.current = st
+      }
+      syncTurn()
+      comp.update()
+      comp.begin(nodes)
+
+      // 1. gaze: head (and a little of the neck) turns toward the cursor; half as
+      //    much while a head gesture runs, so a nod stays readable
+      gazeShare.current = THREE.MathUtils.lerp(gazeShare.current, comp.owns('head') ? 0.5 : 1, 0.1)
       const tx = THREE.MathUtils.clamp(state.pointer.x, -1, 1) * 0.45
       const ty = THREE.MathUtils.clamp(-state.pointer.y, -1, 1) * -0.15
       look.current.x = THREE.MathUtils.lerp(look.current.x, tx, 0.08)
       look.current.y = THREE.MathUtils.lerp(look.current.y, ty, 0.08)
-      nodes.Head.rotation.y += look.current.x
-      nodes.Head.rotation.x += look.current.y
-      if (nodes.Neck) nodes.Neck.rotation.y += look.current.x * 0.35
+      nodes.Head.rotation.y += look.current.x * gazeShare.current
+      nodes.Head.rotation.x += look.current.y * gazeShare.current
+      if (nodes.Neck) nodes.Neck.rotation.y += look.current.x * 0.35 * gazeShare.current
 
-      // gesture on top
-      const g = gesture.current
-      if (g) {
-        const def = GESTURES[g.name]
-        const secs = (performance.now() - g.start) / 1000
-        let p = secs / def.dur
-        if (def.loop && p > 0.5) p = 0.5 // hold the middle while it's needed
-        if (p >= 1) gesture.current = null
-        else if (g.scale != null && g.scale !== 1) {
-          // quieter version: apply it, then keep only `scale` of what it added
-          for (let i = 0; i < SCALED.length; i++) if (nodes[SCALED[i]]) before[i].copy(nodes[SCALED[i]].rotation)
-          def.apply(nodes, p, state.clock.elapsedTime)
-          for (let i = 0; i < SCALED.length; i++) {
-            const r = nodes[SCALED[i]]?.rotation
-            if (!r) continue
-            r.x = before[i].x + (r.x - before[i].x) * g.scale
-            r.y = before[i].y + (r.y - before[i].y) * g.scale
-            r.z = before[i].z + (r.z - before[i].z) * g.scale
-          }
-        } else def.apply(nodes, p, state.clock.elapsedTime)
-      }
-      // small natural head movement while talking
-      talk.current = THREE.MathUtils.lerp(talk.current, isSpeaking() ? 1 : 0, 0.05)
+      // 2. gestures (lib/actions.js), each with its own size and fade
+      comp.applyActions(nodes, state.clock.elapsedTime)
+      // 3. small natural head movement while talking
+      talk.current = THREE.MathUtils.lerp(talk.current, speaking ? 1 : 0, 0.05)
       talkSway(nodes, state.clock.elapsedTime, talk.current)
-      // slow breathing (Spine is animated by every clip, so the offset never builds up)
+      // 4. slow breathing
       if (nodes.Spine) nodes.Spine.rotation.x += breath(state.clock.elapsedTime, emo.arousal)
+      // 5. keep the total inside each bone's limit
+      comp.end(nodes)
     }
 
     if (setupMode) return
