@@ -12,11 +12,13 @@ import { createNormaliser } from '../lib/avatarEvents'
 import { createCompositor } from '../lib/compositor'
 import { detectCapabilities } from '../lib/capabilities'
 import { currentTurn, isListening } from '../lib/conversation'
-import { createGaze, createWeightShift } from '../lib/gaze'
+import { createGaze } from '../lib/gaze'
+import { createBlinker, lidFollow } from '../lib/blink'
+import { createIdle } from '../lib/idle'
 import { GESTURES, talkSway } from '../lib/gestures'
-import { breath, createEmotionEngine } from '../lib/emotion'
+import { createEmotionEngine } from '../lib/emotion'
 import { MOUTH, REST, facialExpressions } from '../lib/expressions'
-import { LOOKS, OLD_LOOK, SKIN, SURFACES } from '../lib/looks'
+import { LOOKS, OLD_LOOK, SKIN, SURFACES, TEETH, mouthShade } from '../lib/looks'
 import { useGlasses } from './Glasses'
 
 
@@ -56,6 +58,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     const set = (m, v) => m && Object.assign(m, v) && (m.needsUpdate = true)
     set(materials.Wolf3D_Eye, SURFACES.eye)
     set(materials.Wolf3D_Teeth, SURFACES.teeth)
+    materials.Wolf3D_Teeth?.color.set(TEETH)
     set(materials.Wolf3D_Skin, SURFACES.skin)
     set(materials.Wolf3D_Body, SURFACES.skin)
     set(materials.Wolf3D_Hair, SURFACES.hair)
@@ -85,7 +88,14 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   const convo = useRef('idle')
   // where he looks (viewer, panel, away while thinking, short glances) and a slow posture shift
   const gaze = useMemo(() => createGaze(), [])
-  const shift = useMemo(() => createWeightShift(), [])
+  // standing still is never still: slow sway, weight shifts, breathing, finger life (lib/idle.js)
+  const idle = useMemo(() => createIdle(), [])
+  // blinks: how often depends on what he is doing; lids close faster than they open (lib/blink.js)
+  const blinker = useMemo(() => createBlinker(), [])
+  const gazeJump = useRef(0) // size of this frame's gaze jump, for the blink that hides it
+  const eyeY = useRef(0) // where the eyes point, up or down: the lids follow
+  const wink = useRef({ left: 0, right: 0 })
+  const teethTint = useMemo(() => new THREE.Color(TEETH), [])
   const lips = useMemo(() => createLipSync(), [])
   const lean = useRef(0)
   const lastPointer = useRef({ x: 0, y: 0 })
@@ -93,6 +103,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
   const caps = useMemo(() => detectCapabilities(), [])
   const calm = caps.reducedMotion
   useEffect(() => comp.setReducedMotion(calm), [comp, calm])
+  useEffect(() => idle.setCalm(calm), [idle, calm])
   // a new turn (the visitor asked again, pressed Stop or a button): whatever was
   // still playing from the old turn fades out quickly
   const turnSeen = useRef(currentTurn())
@@ -119,6 +130,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     strength.current = ev.strength
     setFacialExpression(ev.emotion)
     emo.set(ev.emotion, ev.strength) // same emotion again at a new size
+    justSet.current = ev.emotion // the effect below must not set it a second time (the mood would count it twice)
     // streamed answers arrive sentence by sentence: only a sentence WITH a gesture
     // starts a new one, so the first sentence's gesture isn't cut off by the second
     if (ev.gesture) {
@@ -130,6 +142,7 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     emo.browFlash()
     emo.lookAtViewer()
     gaze.lookAtViewer()
+    if (isSpeaking() === false) idle.inhale() // a breath in before he starts to talk
     if (ev.wink) {
       setWinkLeft(true)
       setTimeout(() => setWinkLeft(false), 450)
@@ -206,13 +219,18 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     }
   }, [comp, mixer])
 
-  const [blink, setBlink] = useState(false)
   const [winkLeft, setWinkLeft] = useState(false)
   const [winkRight, setWinkRight] = useState(false)
   const [facialExpression, setFacialExpression] = useState('')
   // blended expressions, micro-expressions and eye movement (lib/emotion.js)
   const emo = useMemo(() => createEmotionEngine(facialExpressions, REST), [])
-  useEffect(() => emo.set(facialExpression, strength.current), [facialExpression, emo])
+  const justSet = useRef(null)
+  useEffect(() => {
+    const already = justSet.current === facialExpression
+    justSet.current = null
+    if (!already) emo.set(facialExpression, strength.current)
+  }, [facialExpression, emo])
+  useEffect(() => emo.setCalm(calm), [emo, calm])
   const wasSpeaking = useRef(false)
 
   // every mesh with morph targets, found once (not on every frame)
@@ -276,8 +294,13 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
       lastPointer.current.x = px
       lastPointer.current.y = py
       const g = gaze.update(dtBody)
-      emo.aim(g.eyeX, g.eyeY) // the eyes arrive first
+      gazeJump.current = g.shift || 0
+      const headBefore = { x: nodes.Head.rotation.x, y: nodes.Head.rotation.y + (nodes.Neck ? nodes.Neck.rotation.y : 0) }
+      let gazeYaw = 0
+      let gazePitch = 0
       if (!calm) {
+        gazeYaw = g.yaw * 1.35 * gazeShare.current
+        gazePitch = g.pitch * gazeShare.current
         gazeShare.current = THREE.MathUtils.lerp(gazeShare.current, comp.owns('head') ? 0.5 : 1, 0.1)
         nodes.Head.rotation.y += g.yaw * gazeShare.current
         nodes.Head.rotation.x += g.pitch * gazeShare.current
@@ -285,8 +308,16 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
         // listening: a slight lean toward the visitor
         lean.current = THREE.MathUtils.lerp(lean.current, st === 'listening' ? 0.05 : 0, 0.04)
         if (nodes.Spine1) nodes.Spine1.rotation.x += lean.current
-        // slow posture shift every 5–15 s (spine only: the feet stay where the clip puts them)
-        if (nodes.Spine) nodes.Spine.rotation.z += shift(dtBody)
+      }
+      // sway, weight shift, breathing and finger life: small offsets on the spine,
+      // shoulders, head and fingers (never the hips or legs, so the feet stay put)
+      const life = idle.update(dtBody, { speaking, arousal: emo.arousal, state: st })
+      for (const name in life) {
+        const b = nodes[name]
+        if (!b) continue
+        b.rotation.x += life[name][0]
+        b.rotation.y += life[name][1]
+        b.rotation.z += life[name][2]
       }
 
       // a stressed word is coming (natural voice only): tiny head dip + brow lift
@@ -296,10 +327,20 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
       // 3. small natural head movement while talking
       talk.current = THREE.MathUtils.lerp(talk.current, speaking && !calm ? 1 : 0, 0.05)
       talkSway(nodes, state.clock.elapsedTime, talk.current)
-      // 4. slow breathing
-      if (nodes.Spine) nodes.Spine.rotation.x += breath(state.clock.elapsedTime, emo.arousal)
-      // 5. keep the total inside each bone's limit
+      // 4. keep the total inside each bone's limit
       comp.end(nodes)
+      // 5. the eyes hold their target while the head moves for other reasons (a nod,
+      //    sway, talking): they turn the other way by the same amount. Without this
+      //    the eyes ride along with the head and he looks like a doll. This uses the
+      //    head and neck turn only, which is close enough for these small moves.
+      const EYE_RANGE = 0.45 // radians per eye unit, as in lib/gaze.js
+      const extraYaw = nodes.Head.rotation.y + (nodes.Neck ? nodes.Neck.rotation.y : 0) - headBefore.y - gazeYaw
+      const extraPitch = nodes.Head.rotation.x - headBefore.x - gazePitch
+      const hold = (v) => THREE.MathUtils.clamp(-v / EYE_RANGE, -0.5, 0.5)
+      const ex = THREE.MathUtils.clamp(g.eyeX + (calm ? 0 : hold(extraYaw)), -1, 1)
+      const ey = THREE.MathUtils.clamp(g.eyeY + (calm ? 0 : hold(extraPitch)), -1, 1)
+      emo.aim(ex, ey) // the eyes arrive first
+      eyeY.current = ey
     }
 
     if (setupMode) return
@@ -314,6 +355,8 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
     // lips (lib/lipsync.js): smooth, overlapping shapes; strength depends on how
     // exact the voice's timing is
     const mouth = lips.update(dt, visemeInfo())
+    // the lids follow the eyes: lower when he looks down, wider when he looks up
+    const lid = lidFollow(THREE.MathUtils.clamp(eyeY.current + emo.gaze.y, -1, 1))
     for (const key of MORPH_KEYS) {
       if (key === 'eyeBlinkLeft' || key === 'eyeBlinkRight') continue
       if (key.startsWith('viseme_')) {
@@ -323,10 +366,21 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
       let target = emo.value(key)
       // while talking, the lips belong to the voice: soften the expression's mouth
       if (speaking && MOUTH.test(key)) target *= 0.35
+      if (key === 'eyeWideLeft' || key === 'eyeWideRight') target = Math.min(1, target + lid.wide)
       dampMorph(key, target, 5, dt)
     }
-    dampMorph('eyeBlinkLeft', blink || winkLeft ? 1 : 0, 28, dt)
-    dampMorph('eyeBlinkRight', blink || winkRight ? 1 : 0, 28, dt)
+    // blinks come already shaped from lib/blink.js; a wink eases on top
+    const bl = blinker.update(dt, { state: convo.current, arousal: emo.arousal, gazeShift: gazeJump.current })
+    gazeJump.current = 0
+    wink.current.left = THREE.MathUtils.damp(wink.current.left, winkLeft ? 1 : 0, 28, dt)
+    wink.current.right = THREE.MathUtils.damp(wink.current.right, winkRight ? 1 : 0, 28, dt)
+    setMorph('eyeBlinkLeft', Math.max(bl.left, wink.current.left, lid.close))
+    setMorph('eyeBlinkRight', Math.max(bl.right, wink.current.right, lid.close))
+    // the inside of the mouth sits in shadow: darker the wider it opens (lib/looks.js)
+    if (!OLD_LOOK && materials.Wolf3D_Teeth) {
+      const open = Math.min(1, (mouth.viseme_aa || 0) + (mouth.viseme_O || 0) * 0.8 + (mouth.viseme_E || 0) * 0.5 + emo.value('jawOpen'))
+      materials.Wolf3D_Teeth.color.copy(teethTint).multiplyScalar(mouthShade(open))
+    }
   })
 
   useControls('FacialExpressions', {
@@ -397,21 +451,6 @@ export function Avatar({ model = '/models/me.glb', ...props }) {
       )
     )
   )
-
-  useEffect(() => {
-    let blinkTimeout
-    const nextBlink = () => {
-      blinkTimeout = setTimeout(() => {
-        setBlink(true)
-        setTimeout(() => {
-          setBlink(false)
-          nextBlink()
-        }, 200)
-      }, emo.blinkDelay()) // calmer face blinks less, an excited one more
-    }
-    nextBlink()
-    return () => clearTimeout(blinkTimeout)
-  }, [])
 
   return (
     <group

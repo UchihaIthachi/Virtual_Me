@@ -11,7 +11,7 @@
 //   WebGPU fails we stay on the browser voice instead.
 // - One HeadTTS session for the whole tab (releasing sessions can leak VRAM).
 
-import { EXACT_AHEAD_MS, pickBeats, timelineInfo } from './lipsync.js'
+import { EXACT_AHEAD_MS, outputDelayMs, pickBeats, timelineInfo } from './lipsync.js'
 
 const VERSION = '1.4.0'
 const BASE = `https://cdn.jsdelivr.net/npm/@met4citizen/headtts@${VERSION}`
@@ -171,14 +171,19 @@ export function stopKokoro(bump = true) {
 }
 
 const nowMs = () => (play ? (ctx.currentTime - play.start) * 1000 : -1)
+// Playback time for the MOUTH (visemes and beats). Speakers, and Bluetooth most
+// of all, play the sound later than the audio clock says, so the mouth waits by
+// that much. Only the mouth uses this clock: kokoroSpeaking() and the karaoke
+// text stay on the audio clock, so when speaking starts and stops is unchanged.
+const mouthMs = () => nowMs() - outputDelayMs(ctx)
 
 export const kokoroSpeaking = () => !!play && nowMs() >= 0
 
 /** Oculus viseme name for right now, e.g. "viseme_aa" (null when silent). */
 export function kokoroViseme() {
   if (!play) return null
-  const t = nowMs()
-  if (t < 0) return null
+  if (nowMs() < 0) return null
+  const t = mouthMs()
   for (const seg of play.timeline) {
     const local = t - seg.offsetMs
     const { visemes = [], vtimes = [], vdurations = [] } = seg.data
@@ -209,9 +214,8 @@ export function kokoroSpokenChar() {
 /** Mouth shape now, the next one and how soon (exact timings). null when silent. */
 export function kokoroVisemeInfo() {
   if (!play) return null
-  const t = nowMs()
-  if (t < 0) return null
-  return timelineInfo(play.timeline, t + EXACT_AHEAD_MS)
+  if (nowMs() < 0) return null
+  return timelineInfo(play.timeline, mouthMs() + EXACT_AHEAD_MS)
 }
 
 /**
@@ -220,7 +224,7 @@ export function kokoroVisemeInfo() {
  */
 export function kokoroBeatDue() {
   if (!play) return false
-  const t = nowMs()
+  const t = mouthMs()
   let due = false
   while (play.beat < play.beats.length && play.beats[play.beat] - 120 <= t) {
     // a beat we are already late for (slow frame, tab was asleep) is skipped, not replayed

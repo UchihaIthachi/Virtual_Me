@@ -21,3 +21,15 @@ export const SURFACES = {
   outfit: { envMapIntensity: 0.2 }, // the clothes are marked metallic in the file: full reflections made the collar look like satin
   hair: { roughness: 0.78, envMapIntensity: 0.25 }, // kept matte: glossier hair looked like plastic
 }
+
+// Inside of the mouth. Teeth, gums and tongue are one mesh on this model and were
+// lit like the face, so an open mouth glowed. Real teeth are ivory, not white,
+// and sit in the shadow of the lips: the wider the mouth opens, the more of the
+// dark inside shows. `open` is 0 (shut) to 1 (wide). Returns a brightness to
+// multiply the teeth colour by. Starting values, to judge on stills.
+export const TEETH = '#e9e1d3' // ivory
+export const MOUTH_SHADE = { shut: 0.82, wide: 0.5 }
+export const mouthShade = (open) => {
+  const o = open < 0 ? 0 : open > 1 ? 1 : open
+  return MOUTH_SHADE.shut + (MOUTH_SHADE.wide - MOUTH_SHADE.shut) * o
+}
