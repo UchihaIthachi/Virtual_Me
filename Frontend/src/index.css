@@ -95,3 +95,23 @@ body::after {
 .stage-big p { font-size: 1.15rem; line-height: 1.6; }
 .stage-big ol, .stage-big ul { gap: 0.9rem; display: grid; }
 .stage-big .font-mono { font-size: 0.95rem; }
+
+/* The room: windows, toolbars and labels ease in instead of popping.
+   Each element's own style is its finished look; the animation only supplies the start. */
+@keyframes room-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+}
+@keyframes room-swap {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes room-pop {
+  from { opacity: 0; transform: scale(0.9); }
+}
+.room-rise { animation: room-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.room-swap { animation: room-swap 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.room-pop { animation: room-pop 160ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.room-window { transition: opacity 260ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .room-rise, .room-swap, .room-pop { animation: none; }
+  .room-window { transition: opacity 120ms linear; transform: none !important; }
+}

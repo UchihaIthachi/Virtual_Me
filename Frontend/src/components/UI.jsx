@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useChat } from '../hooks/useChat'
 import { canSpeak, disableNaturalVoice, enableNaturalVoice, isMuted, naturalVoiceSupported, naturalVoiceWanted, setMuted, spokenChar, unlockSpeech, voiceEngine } from '../lib/voice'
 import { setListening as setListeningFlag } from '../lib/conversation'
@@ -8,6 +8,7 @@ import { LOOKS } from '../lib/looks'
 import * as Ic from './Icons'
 import { StagePanel } from './stage/StagePanel'
 import { track } from '../lib/track'
+import { place } from '../lib/place'
 import { disableHandsFree, enableHandsFree, handsFreeSupported, setHandsFreeActive } from '../lib/handsfree'
 
 const LINKS = [
@@ -104,8 +105,25 @@ function Bars({ on, color = 'bg-emerald-300' }) {
   )
 }
 
+// the two places the visitor can be in (lib/place.js)
+const PLACES = [
+  { id: 'studio', label: 'Studio', title: 'The studio: talk face to face' },
+  { id: 'room', label: 'Room', title: 'My room: click the screens, switch the lights' },
+]
+
 export const UI = ({ hidden }) => {
+  const where = useSyncExternalStore(place.subscribe, () => place.state, () => place.state)
+  const inRoom = where.place === 'room'
   const input = useRef()
+  // the browser tab says where you are
+  useEffect(() => {
+    const before = document.title
+    if (inRoom) document.title = "Harshana's room"
+    return () => {
+      document.title = before
+    }
+  }, [inRoom])
+
   const { mode, setMode, chat, say, loading, message, log, stop, lastActive, look, setLook, glasses, setGlasses, view, setView, persona, setPersona, P } = useChat()
   const TOPICS = topicsFor(persona)
   const [mute, setMute] = useState(isMuted())
@@ -353,11 +371,11 @@ export const UI = ({ hidden }) => {
               <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-slate-950 ${busy || listening ? 'bg-amber-400' : 'bg-emerald-400'}`} />
             </div>
             <div className='min-w-0'>
-              <h1 className='truncate font-display text-[14px] font-semibold leading-tight tracking-tight sm:text-base'>{phone ? P.short : P.name}</h1>
-              {!compact && <p className='text-[11px] text-white/60'>{P.role}</p>}
+              <h1 className='truncate font-display text-[14px] font-semibold leading-tight tracking-tight sm:text-base'>{inRoom ? (phone ? 'My room' : "Harshana's room") : phone ? P.short : P.name}</h1>
+              {!compact && <p className='text-[11px] text-white/60'>{inRoom ? 'Where the work happens · click around' : P.role}</p>}
               <p className='mt-1 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-white/55'>
                 {busy || listening ? <Bars on color={listening ? 'bg-rose-400' : loading ? 'bg-white/80' : 'bg-emerald-300'} /> : <span className='h-1.5 w-1.5 rounded-full bg-emerald-400' />}
-                {status}
+                {inRoom ? 'Room' : status}
               </p>
             </div>
             {!compact && (
@@ -373,7 +391,7 @@ export const UI = ({ hidden }) => {
 
           <div className='pointer-events-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
             {/* "Virtual Me" (his look-alike): a joke until the model exists (lib/persona.js), then a real switch */}
-            {VIRTUAL_ME_READY ? (
+            {inRoom ? null : VIRTUAL_ME_READY ? (
               <div className={`${glass} flex rounded-full p-1`} role='tablist' aria-label='Who you talk to'>
                 {[
                   ['assistant', compact ? 'Assistant' : 'His assistant'],
@@ -415,7 +433,25 @@ export const UI = ({ hidden }) => {
                 {!phone && <span className='font-mono text-[10px] uppercase tracking-[0.14em] text-white/45'>away</span>}
               </button>
             )}
-            {!compact && (
+            <div className={`${glass} hidden rounded-2xl p-1 lg:flex`} role='tablist' aria-label='Place'>
+              {PLACES.map((p) => (
+                <button
+                  key={p.id}
+                  role='tab'
+                  aria-selected={where.place === p.id}
+                  disabled={where.busy}
+                  onClick={() => {
+                    track('vm_action', { label: `Place · ${p.id}` })
+                    place.go(p.id)
+                  }}
+                  title={p.title}
+                  className={`rounded-lg font-semibold transition ${compact ? 'px-2.5 py-1.5 text-[11px]' : 'px-3 py-1.5 text-xs'} ${where.place === p.id ? 'bg-cyan-300 text-slate-900' : 'text-white/70 hover:text-white'}`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            {!compact && where.place !== 'room' && (
               <div className={`${glass} hidden rounded-2xl p-1 lg:flex`} role='tablist' aria-label='Camera'>
                 {VIEWS.map((v) => (
                   <button
@@ -582,7 +618,7 @@ export const UI = ({ hidden }) => {
         )}
 
         {/* ---------- actions: rail on big screens ---------- */}
-        {actionsOpen && railFits && (
+        {actionsOpen && railFits && !inRoom && (
           <div
             className={`${glass} pointer-events-auto absolute left-6 top-1/2 grid -translate-y-1/2 grid-cols-2 gap-1 rounded-[22px] p-2.5`}
             style={{ animation: 'vm-in .3s ease-out' }}
@@ -606,7 +642,8 @@ export const UI = ({ hidden }) => {
         )}
 
         {/* ---------- bottom dock ---------- */}
-        <div className={`mx-auto flex w-full flex-col ${compact ? 'max-w-full gap-2' : 'max-w-2xl gap-3'}`}>
+        {/* the chat belongs to the studio: in the room it is hidden (kept mounted, so nothing typed is lost) */}
+        <div className={`mx-auto w-full flex-col ${inRoom ? 'hidden' : 'flex'} ${compact ? 'max-w-full gap-2' : 'max-w-2xl gap-3'}`}>
           {nudge && !busy && !compact && (
             <button onClick={() => send(nudge, 'nudge')} className={`${glass} pointer-events-auto self-center rounded-full px-4 py-2 text-sm`} style={{ animation: 'vm-in .4s ease-out' }}>
               <span className='text-white/60'>Psst… try </span>&ldquo;{nudge}&rdquo; →

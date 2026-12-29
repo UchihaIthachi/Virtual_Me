@@ -13,6 +13,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { currentViseme, isSpeaking } from "../lib/voice";
 import {
+  lazy,
   Suspense,
   useEffect,
   useMemo,
@@ -26,6 +27,18 @@ import { OLD_LOOK } from "../lib/looks";
 import { createQuality, startTier } from "../lib/quality";
 import { Avatar } from "./Avatar";
 import { Holo } from "./Holo";
+import { Room } from "./Room";
+import { createHologram } from "../lib/hologram";
+import { GLIDE_IN, GLIDE_OUT, place } from "../lib/place";
+import { BOARD_VIEW, DESK_VIEWS, ROOM_AZIMUTH, ROOM_RIGHT, ROOM_VIEW } from "../lib/roomSpace";
+
+// the second place (a bedroom): its code and its model load only when someone goes there
+const Bedroom = lazy(() => import("./Bedroom"));
+const CYAN_HOLO = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("holo") !== "0";
+const usePlace = () => useSyncExternalStore(place.subscribe, () => place.state, () => place.state);
+
+// the workspace behind the avatar: ?room=0 switches it off, ?room=1 keeps it on even on a slow device
+const ROOM = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("room");
 
 
 
@@ -90,6 +103,7 @@ const Halo = () => {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }, []);
+  useEffect(() => () => tex.dispose(), [tex]);
   const ref = useRef();
   useFrame((st) => {
     if (ref.current) ref.current.material.opacity = 0.85 + Math.sin(st.clock.elapsedTime * 0.6) * 0.12;
@@ -162,6 +176,14 @@ const VIEWS = {
   // phone portrait with a panel open at the top: aim above the head so the
   // face sits in the gap between the panel and the captions
   under: [0, 1.74, 1.6, 0, 1.84, 0],
+  // the whole bedroom as a cut-away (lib/roomSpace.js)
+  room: ROOM_VIEW,
+  // close to the whiteboard, for drawing on it
+  board: BOARD_VIEW,
+  // close to one of the three screens, behind its computer window
+  deskcentre: DESK_VIEWS.centre,
+  deskportrait: DESK_VIEWS.portrait,
+  deskwall: DESK_VIEWS.wall,
 };
 
 export const Experience = () => {
@@ -173,22 +195,99 @@ export const Experience = () => {
   // tall phone screens: step back a little so the head isn't cut off
   const aspect = useThree((st) => st.size.width / st.size.height);
   const panelUp = aspect < 0.8 && !stageFull && (!!display || mode === "lab");
-  const current = stageFull ? "bubble" : bigMove ? "full" : panelUp ? "under" : view;
-  const back = stageFull || panelUp ? 1 : aspect < 0.8 ? 1.45 : aspect < 1.2 ? 1.2 : 1;
+  // which place is drawn, and where the camera is heading (they differ while flying in or out)
+  const pl = usePlace();
+  const inRoom = pl.place === "room";
+  const roomCam = pl.cam === "room" && !stageFull;
+  // flying into the projector ends on the studio's full view, whatever view was picked before
+  const flying = pl.busy && pl.cam === "studio" && inRoom;
+  const drawing = roomCam && (pl.board || !!pl.desk); // the camera is close to something and ignores the pointer
+  const current = stageFull ? "bubble" : roomCam && pl.desk ? `desk${pl.desk}` : drawing ? "board" : roomCam ? "room" : flying ? "full" : bigMove ? "full" : panelUp ? "under" : view;
+  const back = stageFull || panelUp ? 1 : roomCam ? (aspect < 0.8 ? 1.9 : aspect < 1.2 ? 1.35 : 1) : aspect < 0.8 ? 1.45 : aspect < 1.2 ? 1.2 : 1;
   const at = (v) => {
     const [x, y, z, tx, ty, tz] = VIEWS[v];
     const lens = v === "face" ? LENS_BACK : 1;
+    // the room is seen from a corner, so stepping back moves the camera along its whole line of sight
+    if (v === "board" || v.startsWith("desk")) {
+      // a tall, narrow screen has to stand further back to see the whole board
+      const far = aspect < 0.8 ? 2.3 : aspect < 1.25 ? 1.5 : 1;
+      return [tx + (x - tx) * far, ty + (y - ty) * far, tz + (z - tz) * far, tx, ty, tz];
+    }
+    if (v === "room") {
+      // on a wide screen the control panel sits on the right: look a little to the right, so the room sits left of it
+      const k = aspect >= 1.2 ? 1.25 : 0;
+      const [ox, , oz] = ROOM_RIGHT;
+      return [tx + (x - tx) * back + ox * k, ty + (y - ty) * back, tz + (z - tz) * back + oz * k, tx + ox * k, ty, tz + oz * k];
+    }
     return [x, y, tz + (z - tz) * back * lens, tx, ty, tz];
   };
 
   useEffect(() => {
-    cameraControls.current.setLookAt(...at("full"), false);
+    cameraControls.current.setLookAt(...at(place.state.place === "room" ? "room" : "full"), false);
   }, []);
 
+  // Stepping between the room and the studio is one long camera move. The camera's own easing
+  // starts at full speed and only slows at the end, which reads as a lurch over that distance,
+  // so this move is driven here instead: slow start, steady middle, slow stop (glide, below).
+  const glide = useRef(null);
+  const calm = useMemo(() => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, []);
   useEffect(() => {
-    cameraControls.current.setLookAt(...at(current), true);
+    const cc = cameraControls.current;
+    const between = pl.busy && (current === "room" || flying);
+    if (between && !calm) {
+      const p = cc.getPosition(new THREE.Vector3());
+      const t = cc.getTarget(new THREE.Vector3());
+      glide.current = { from: [p.x, p.y, p.z, t.x, t.y, t.z], to: at(current), start: performance.now(), d: current === "room" ? GLIDE_OUT : GLIDE_IN };
+      return;
+    }
+    glide.current = null;
+    // Slower, gentler moves inside the room; the studio's own view changes keep their quick pace.
+    const inside = current === "room" || current === "board" || current.startsWith("desk");
+    cc.smoothTime = inside ? 0.55 : 0.25;
+    if (current === "room") cc.normalizeRotations();
+    cc.setLookAt(...at(current), !(between && calm));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, back]);
+  useFrame(() => {
+    const g = glide.current;
+    const cc = cameraControls.current;
+    if (!g || !cc) return;
+    // by the clock, not by frames: the swap under the veil is timed, and the camera must be there for it
+    const x = Math.min(1, (performance.now() - g.start) / 1000 / g.d);
+    const k = x * x * x * (x * (x * 6 - 15) + 10); // smootherstep: no speed at either end
+    const v = g.from.map((a, i) => a + (g.to[i] - a) * k);
+    cc.setLookAt(...v, false);
+    if (x >= 1) glide.current = null;
+  });
+
+  // while drawing on the whiteboard, a drag is a pen stroke, not a camera move: the camera
+  // ignores the pointer (it must stay switched on, or it would not fly to the board at all)
+  useEffect(() => {
+    const cc = cameraControls.current;
+    if (!cc || !drawing) return undefined;
+    const mouse = { ...cc.mouseButtons };
+    const touch = { ...cc.touches };
+    for (const k of Object.keys(mouse)) cc.mouseButtons[k] = 0;
+    for (const k of Object.keys(touch)) cc.touches[k] = 0;
+    return () => {
+      Object.assign(cc.mouseButtons, mouse);
+      Object.assign(cc.touches, touch);
+    };
+  }, [drawing]);
+
+  // In the room the avatar is a hologram: its own shape and colours, see-through and washed
+  // with cyan (lib/hologram.js). ?holo=0 shows it solid, with its real materials.
+  const avatarBox = useRef();
+  const holo = useMemo(() => createHologram(), []);
+  useEffect(() => () => holo.dispose(), [holo]);
+  useEffect(() => {
+    if (!inRoom) holo.restore();
+  }, [inRoom, holo]);
+  useFrame((st) => {
+    if (!inRoom || !CYAN_HOLO) return;
+    holo.put(avatarBox.current); // also catches a model that finished loading after the switch
+    holo.tick(st.clock.elapsedTime);
+  });
 
   // Close views keep the face framed: the idle clip sways the whole body, and in
   // the face view that carried the head toward the edge of the picture. The camera
@@ -276,7 +375,16 @@ export const Experience = () => {
       {/* measured frame rate: under about 32 fps step the quality down, above 55 step back up;
           after flipping 3 times stay on the lower step */}
       <PerformanceMonitor ms={300} iterations={8} flipflops={3} bounds={(hz) => [32, hz > 100 ? 90 : 55]} onDecline={quality.decline} onIncline={quality.incline} onFallback={quality.fallback} />
-      <CameraControls ref={cameraControls} minDistance={0.8} maxDistance={7} maxPolarAngle={Math.PI / 2 - 0.05} />
+      {/* in the room the view can only be nudged: no spinning it over or zooming through a wall */}
+      <CameraControls
+        ref={cameraControls}
+        minDistance={drawing || pl.busy ? 0.8 : roomCam ? 15 : 0.8}
+        maxDistance={roomCam || pl.busy ? 60 : 7}
+        minPolarAngle={roomCam && !drawing && !pl.busy ? 0.75 : 0}
+        maxPolarAngle={drawing || pl.busy ? Math.PI : roomCam ? 1.36 : Math.PI / 2 - 0.05}
+        minAzimuthAngle={roomCam && !drawing && !pl.busy ? ROOM_AZIMUTH - 0.5 : -Infinity}
+        maxAzimuthAngle={roomCam && !drawing && !pl.busy ? ROOM_AZIMUTH + 0.45 : Infinity}
+      />
       {/* local lights instead of a downloaded HDR (no third-party fetch, works offline) */}
       {/* A small studio made of light panels, drawn once into a reflection map: it
           gives the eyes a highlight and the skin soft, shaped light. Nothing is
@@ -294,14 +402,35 @@ export const Experience = () => {
           <Lightformer form="ring" intensity={1.4} color="#34d399" position={[2.6, 2.6, -3]} scale={1.8} target={[0, 1.5, 0]} />
         </Environment>
       )}
+      <color attach="background" args={["#07090e"]} />
+      {inRoom && (
+        <Suspense fallback={null}>
+          <Bedroom />
+        </Suspense>
+      )}
+      {!inRoom && <Studio q={q} stageFull={stageFull} />}
+      {/* the soft shadow under the avatar stays mounted (its buffers are not freed when it is
+          removed), but it is hidden and stops redrawing while the visitor is in the room */}
+      <ContactShadows visible={!inRoom} opacity={0.7} blur={2.4} far={2} frames={inRoom ? 1 : Infinity} />
+      {/* key: a new persona mounts its own model cleanly */}
+      <group ref={avatarBox}>
+        <Avatar key={`${P.id}-${gen}`} model={P.model} />
+      </group>
+    </>
+  );
+};
+
+// The original place: the dark studio with its lights, mirror floor and screens.
+const Studio = ({ q, stageFull }) => {
+  return (
+    <>
       <ambientLight intensity={OLD_LOOK ? 0.5 : 0.3} />
       <hemisphereLight args={["#e0f2fe", "#0f172a", OLD_LOOK ? 0.85 : 0.6]} />
       <directionalLight position={[2.5, 4, 3]} intensity={1.7} castShadow={q.shadows} />
       {/* cool and warm rims for a studio look */}
       <spotLight position={[-2.5, 3, -2]} angle={0.6} penumbra={0.9} intensity={2.2} color="#f1f5f9" />
       <spotLight position={[2.5, 3, -2]} angle={0.6} penumbra={0.9} intensity={1.6} color="#34d399" />
-      {/* studio: solid backdrop, depth fog, light halo, mirror floor with a faint grid */}
-      <color attach="background" args={["#07090e"]} />
+      {/* studio: depth fog, light halo, mirror floor with a faint grid */}
       <fog attach="fog" args={["#07090e", 5, 13]} />
       <Halo />
       <Floor />
@@ -320,10 +449,9 @@ export const Experience = () => {
       />
       <Sparkles count={24} scale={[4, 3, 2.5]} position={[0, 1.5, -0.8]} size={1.3} speed={0.2} opacity={0.35} color="#f8fafc" />
       <Stage />
-      {/* key: a new persona mounts its own model cleanly */}
-      <Avatar key={`${P.id}-${gen}`} model={P.model} />
+      {/* the developer workspace: not in the corner bubble, and not on the lowest quality step */}
+      {ROOM !== "0" && !stageFull && (q.name !== "low" || ROOM === "1") && <Room />}
       <Holo />
-      <ContactShadows opacity={0.7} blur={2.4} far={2} />
     </>
   );
 };

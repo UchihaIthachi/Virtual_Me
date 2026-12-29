@@ -7,6 +7,7 @@ import { Experience } from './components/Experience'
 import { DebugStats } from './components/DebugStats'
 import { UI } from './components/UI'
 import ErrorBoundary from './components/ErrorBoundary'
+import { RoomHud, Veil } from './components/RoomHud'
 
 function App() {
   // full-screen panel: the 3D avatar shrinks into a round bubble in the corner (face view)
@@ -27,6 +28,8 @@ function App() {
       <Loader />
       <Leva hidden />
       <UI />
+      <RoomHud />
+      <Veil />
       {typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug') && <DebugStats />}
       <ErrorBoundary
         fallback={

@@ -3,6 +3,7 @@ import { prepare, speak, stopSpeaking, unlockSpeech } from '../lib/voice'
 import { currentTurn, isCurrent, newTurn } from '../lib/conversation'
 import { stopLaugh } from '../lib/laugh'
 import { localAnswer, poke as pokeLine } from '../lib/local'
+import { runRoomCommand } from '../lib/place'
 import { getIds, track } from '../lib/track'
 import { PERSONAS, VIRTUAL_ME_READY, readPersona, savePersona } from '../lib/persona'
 
@@ -96,6 +97,14 @@ export const ChatProvider = ({ children }) => {
     track('vm_ask', { label: how })
     unlockSpeech() // still inside the click/keypress, so mobile browsers allow audio
     setLastActive(Date.now())
+    // orders for the room (lights, day and night, screens, going in and out): lib/place.js
+    const room = runRoomCommand(q)
+    if (room) {
+      track('vm_action', { label: `Room · ${room.ok ? `${room.action} ${room.value}` : 'not available'}` })
+      setLog((l) => [...l, { role: 'user', content: q }])
+      say({ text: room.text, facialExpression: room.ok ? 'smile' : 'default', animation: 'idle', gesture: room.ok ? 'nodSmall' : 'shrug' }, { turn })
+      return
+    }
     const local = localAnswer(q, persona)
     if (local) {
       setLog((l) => [...l, { role: 'user', content: q }])

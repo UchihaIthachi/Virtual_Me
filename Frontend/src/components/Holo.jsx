@@ -3,7 +3,7 @@
 // so there are no extra assets to download.
 import { Float } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useChat } from '../hooks/useChat'
 import { LOGOS } from '../lib/logos'
@@ -16,7 +16,7 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
 }
 
 function useCanvasTexture(w, h) {
-  return useMemo(() => {
+  const made = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = w
     c.height = h
@@ -25,6 +25,9 @@ function useCanvasTexture(w, h) {
     tex.anisotropy = 4
     return { c, ctx: c.getContext('2d'), tex }
   }, [w, h])
+  // the studio is taken down while the visitor is in the room: free the picture
+  useEffect(() => () => made.tex.dispose(), [made])
+  return made
 }
 
 function frame(ctx, w, h, title, status) {
@@ -209,6 +212,7 @@ function Badges() {
       return { t, name: it.name }
     })
   }, [])
+  useEffect(() => () => tex.forEach((x) => x.t.dispose()), [tex])
   useFrame((s, dt) => {
     if (group.current) group.current.rotation.y += dt * 0.15
   })
