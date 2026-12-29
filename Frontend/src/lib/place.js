@@ -16,7 +16,7 @@ export const ACTIONS = Object.freeze({
 
 /** how long the camera takes to fly into the studio, and to pull back out to the room (seconds) */
 export const GLIDE_IN = 1.7
-export const GLIDE_OUT = 1.9
+export const GLIDE_OUT = 2.4
 
 const KEY = 'vm.place'
 const readStart = () => {
@@ -72,8 +72,17 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
 
   // Room → studio: the camera flies into the projector, the veil covers the swap.
   // Studio → room: the veil first, then the camera pulls back out.
+  // The first visit has to download the room: the veil stays closed until it has been drawn.
+  let ready = false
+  let holding = false
+  const lift = () => {
+    if (!holding) return
+    holding = false
+    set({ veil: false })
+  }
   const go = (to) => {
     if (state.busy || state.place === to) return false
+    holding = false
     if (state.board || state.desk) set({ board: false, desk: null })
     const quick = calm()
     remember(to)
@@ -87,11 +96,15 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
       wait(() => set({ veil: false }), quick ? 320 : arrive + 80)
       wait(() => set({ busy: false }), quick ? 600 : arrive + 700)
     } else {
-      // the veil first, then room and camera switch together and the camera glides back out
-      set({ busy: true, veil: true })
-      wait(() => set({ place: 'room', cam: 'room' }), 420)
-      wait(() => set({ veil: false }), 500)
-      wait(() => set({ busy: false }), quick ? 800 : 420 + GLIDE_OUT * 1000 + 100)
+      // One backward move, start to end: the camera eases back from the avatar in the studio, the
+      // veil closes while it is already moving, the room takes the studio's place, and the same
+      // move carries on out to the whole room. (The avatar stands at the same spot in both.)
+      set({ busy: true, cam: quick ? state.cam : 'room' })
+      wait(() => set({ veil: true }), quick ? 0 : 380)
+      wait(() => set({ place: 'room', cam: 'room' }), quick ? 420 : 920)
+      wait(() => (ready ? set({ veil: false }) : (holding = true)), quick ? 500 : 1020)
+      wait(lift, 7000) // never keep anyone waiting behind the veil
+      wait(() => set({ busy: false }), quick ? 800 : GLIDE_OUT * 1000 + 100)
     }
     return true
   }
@@ -138,7 +151,13 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
       tool: (tool) => ['pen', 'eraser'].includes(tool) && set({ tool }),
       wipe: () => set({ wipe: state.wipe + 1 }),
     },
+    /** the room has been drawn (components/Bedroom.jsx) */
+    ready: () => {
+      ready = true
+      lift()
+    },
     fail: () => {
+      holding = false
       // the room did not load: back to the studio, and say so
       remember('studio')
       set({ place: 'studio', cam: 'studio', busy: false, veil: false, failed: true })

@@ -9,6 +9,7 @@ import * as Ic from './Icons'
 import { StagePanel } from './stage/StagePanel'
 import { track } from '../lib/track'
 import { place } from '../lib/place'
+import { preloadRoom } from '../lib/preloadRoom'
 import { disableHandsFree, enableHandsFree, handsFreeSupported, setHandsFreeActive } from '../lib/handsfree'
 
 const LINKS = [
@@ -440,6 +441,8 @@ export const UI = ({ hidden }) => {
                   role='tab'
                   aria-selected={where.place === p.id}
                   disabled={where.busy}
+                  onPointerEnter={p.id === 'room' ? preloadRoom : undefined}
+                  onFocus={p.id === 'room' ? preloadRoom : undefined}
                   onClick={() => {
                     track('vm_action', { label: `Place · ${p.id}` })
                     place.go(p.id)

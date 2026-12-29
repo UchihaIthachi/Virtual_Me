@@ -4,6 +4,7 @@
 // where the objects are too small to tap.
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { place } from '../lib/place'
+import { preloadRoom } from '../lib/preloadRoom'
 import { track } from '../lib/track'
 import { Desk } from './Desk'
 
@@ -58,6 +59,7 @@ export const RoomHud = () => {
           role='tab'
           aria-selected={s.place === id}
           disabled={s.busy}
+          onPointerEnter={id === 'room' ? preloadRoom : undefined}
           onClick={() => {
             track('vm_action', { label: `Place · ${id}` })
             place.go(id)

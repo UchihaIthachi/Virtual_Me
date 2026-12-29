@@ -20,6 +20,7 @@ import { C, CODE_CHARS, LOG, MONO, paintEditor, paintTerminal, paintWhiteboard, 
 
 const DRACO = "/draco/";
 const MODEL = "/models/room.glb";
+useGLTF.preload(MODEL, DRACO);
 const GITHUB = "https://github.com/UchihaIthachi";
 const CYAN = "#39d8ff";
 
@@ -743,6 +744,11 @@ const Whiteboard = () => {
 };
 
 const Scene = () => {
+  // tell the store once the room has really been drawn (the first frame builds its shaders)
+  const drawn = useRef(0);
+  useFrame(() => {
+    if (drawn.current < 3 && ++drawn.current === 3) place.ready();
+  });
   const [awake, setAwake] = useState(false);
   return (
     <group rotation-y={TURN}>

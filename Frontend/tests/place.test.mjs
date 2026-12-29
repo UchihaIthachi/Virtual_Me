@@ -113,3 +113,30 @@ test('the computer opens on a known screen only, and closes when leaving the roo
   s.go('studio')
   assert.equal(s.state.desk, null)
 })
+
+test('studio → room: the camera starts back before the swap, and the veil waits for the room', () => {
+  const jobs = []
+  const s = createPlace('studio', { wait: (fn, ms) => jobs.push([ms, fn]), calm: () => false, save: false })
+  const upTo = (ms) => {
+    jobs.sort((a, b) => a[0] - b[0])
+    while (jobs.length && jobs[0][0] <= ms) jobs.shift()[1]()
+  }
+  s.go('room')
+  assert.equal(s.state.cam, 'room') // already moving back
+  assert.equal(s.state.place, 'studio') // while the studio is still shown
+  assert.equal(s.state.veil, false)
+  upTo(950)
+  assert.equal(s.state.place, 'room')
+  upTo(3000)
+  assert.equal(s.state.veil, true) // the room has not been drawn yet
+  s.ready()
+  assert.equal(s.state.veil, false)
+  assert.equal(s.state.busy, false)
+})
+
+test('the veil opens by itself if the room never reports in', () => {
+  const s = now()
+  s.go('studio')
+  s.go('room')
+  assert.equal(s.state.veil, false)
+})

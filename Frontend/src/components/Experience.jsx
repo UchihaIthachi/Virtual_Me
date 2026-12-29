@@ -30,10 +30,11 @@ import { Holo } from "./Holo";
 import { Room } from "./Room";
 import { createHologram } from "../lib/hologram";
 import { GLIDE_IN, GLIDE_OUT, place } from "../lib/place";
+import { loadRoom } from "../lib/preloadRoom";
 import { BOARD_VIEW, DESK_VIEWS, ROOM_AZIMUTH, ROOM_RIGHT, ROOM_VIEW } from "../lib/roomSpace";
 
 // the second place (a bedroom): its code and its model load only when someone goes there
-const Bedroom = lazy(() => import("./Bedroom"));
+const Bedroom = lazy(loadRoom);
 const CYAN_HOLO = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("holo") !== "0";
 const usePlace = () => useSyncExternalStore(place.subscribe, () => place.state, () => place.state);
 
@@ -245,7 +246,7 @@ export const Experience = () => {
     const inside = current === "room" || current === "board" || current.startsWith("desk");
     cc.smoothTime = inside ? 0.55 : 0.25;
     if (current === "room") cc.normalizeRotations();
-    cc.setLookAt(...at(current), !(between && calm));
+    cc.setLookAt(...at(current), !(pl.busy && calm)); // reduced motion: no travel between places
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, back]);
   useFrame(() => {
