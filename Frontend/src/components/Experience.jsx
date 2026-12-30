@@ -435,6 +435,15 @@ const StudioFog = () => {
   return null;
 };
 
+// Tells the store once the studio has really been drawn, so the cover opens on a finished picture.
+const StudioDrawn = () => {
+  const drawn = useRef(0);
+  useFrame(() => {
+    if (drawn.current < 3 && ++drawn.current === 3) place.ready("studio");
+  });
+  return null;
+};
+
 // The original place: the dark studio with its lights, mirror floor and screens.
 const Studio = ({ q, stageFull }) => {
   return (
@@ -447,6 +456,7 @@ const Studio = ({ q, stageFull }) => {
       <spotLight position={[2.5, 3, -2]} angle={0.6} penumbra={0.9} intensity={1.6} color="#34d399" />
       {/* studio: depth fog, light halo, mirror floor with a faint grid */}
       <StudioFog />
+      <StudioDrawn />
       <Halo />
       <Floor />
       <Grid

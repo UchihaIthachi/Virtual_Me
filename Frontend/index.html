@@ -9,8 +9,33 @@
     />
     <title>Harshana's 3D assistant</title>
     <meta name="description" content="Harshana Fernando's talking 3D personal assistant. Ask about his work in trading systems, backend and open source, or his life off the clock." />
+    <style>
+      /* First loading cover: plain HTML so it shows before any script has arrived. App.jsx (FirstLoad)
+         fills the bar as the 3D files come in and takes the cover away. */
+      html { background: #07090e; }
+      #boot { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 24px; background: #07090e; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; transition: opacity 0.35s ease; }
+      #boot.done { opacity: 0; pointer-events: none; }
+      #boot div.b { width: min(320px, 100%); }
+      #boot p { margin: 0; }
+      #boot .n { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+      #boot .r { margin-top: 6px; font-size: 15px; color: rgba(255, 255, 255, 0.7); }
+      #boot .t { margin-top: 26px; height: 4px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.16); }
+      #boot .t i { display: block; height: 100%; border-radius: 4px; background: #34d399; transform: scaleX(0.04); transform-origin: left; transition: transform 0.4s ease; }
+      #boot .m { margin-top: 12px; font-size: 14px; color: rgba(255, 255, 255, 0.8); }
+      #boot button { visibility: hidden; margin-top: 18px; padding: 10px 16px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 10px; background: none; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+      #boot button.on { visibility: visible; }
+    </style>
   </head>
   <body>
+    <div id="boot">
+      <div class="b">
+        <p class="n">Harshana Fernando</p>
+        <p class="r">Talk to my virtual assistant</p>
+        <div class="t" aria-hidden="true"><i id="boot-bar"></i></div>
+        <p class="m" id="boot-what" role="status">Loading&hellip;</p>
+        <button type="button" id="boot-skip">Start chatting now</button>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

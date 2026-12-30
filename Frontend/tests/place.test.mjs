@@ -129,7 +129,9 @@ test('studio → room: the camera starts back before the swap, and the veil wait
   assert.equal(s.state.place, 'room')
   upTo(3000)
   assert.equal(s.state.veil, true) // the room has not been drawn yet
-  s.ready()
+  s.ready('studio') // a late word from the place just left does not count
+  assert.equal(s.state.veil, true)
+  s.ready('room')
   assert.equal(s.state.veil, false)
   assert.equal(s.state.busy, false)
 })
@@ -138,5 +140,32 @@ test('the veil opens by itself if the room never reports in', () => {
   const s = now()
   s.go('studio')
   s.go('room')
+  assert.equal(s.state.veil, false)
+})
+
+test('room → studio: the cover shows the studio art and waits for the studio', () => {
+  const jobs = []
+  let clock = 0
+  const s = createPlace('room', { wait: (fn, ms) => jobs.push([clock + ms, fn]), calm: () => false, save: false })
+  const upTo = (ms) => {
+    clock = ms
+    jobs.sort((a, b) => a[0] - b[0])
+    while (jobs.length && jobs[0][0] <= ms) jobs.shift()[1]()
+  }
+  s.go('studio')
+  assert.equal(s.state.to, 'studio')
+  upTo(1750)
+  assert.equal(s.state.place, 'studio')
+  s.ready('studio') // drawn quickly: the cover still waits for its own drawing to finish
+  assert.equal(s.state.veil, true)
+  upTo(2700)
+  assert.equal(s.state.veil, false)
+  assert.equal(s.state.busy, false)
+  // straight back: the first trip's safety timer (7 s) must not open the second trip's cover
+  upTo(6300)
+  s.go('room')
+  upTo(7900)
+  assert.equal(s.state.veil, true)
+  s.ready('room')
   assert.equal(s.state.veil, false)
 })

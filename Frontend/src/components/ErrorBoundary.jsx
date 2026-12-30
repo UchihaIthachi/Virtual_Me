@@ -14,6 +14,7 @@ class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, info) {
     console.error('3D scene failed:', error, info)
+    window.dispatchEvent(new Event('boot:done')) // don't keep the first loading cover up (App.jsx)
   }
 
   render() {

@@ -7,6 +7,7 @@ import { place } from '../lib/place'
 import { preloadRoom } from '../lib/preloadRoom'
 import { track } from '../lib/track'
 import { Desk } from './Desk'
+import { PlaceLoader } from './PlaceLoader'
 
 const SITE = 'https://harshanalf.netlify.app'
 const usePlace = () => useSyncExternalStore(place.subscribe, () => place.state, () => place.state)
@@ -83,6 +84,8 @@ export const RoomHud = () => {
       </>
     )
   }
+  // while the room is still building behind the cover, its controls wait
+  if (s.veil) return picker
   const act = (action, value) => {
     track('vm_action', { label: `Room · ${action} ${value}` })
     place.apply(action, value)
@@ -253,27 +256,47 @@ const BoardTools = ({ s }) => {
 /** The soft cover over the picture while one place is swapped for the other. */
 export const Veil = () => {
   const s = usePlace()
-  // A soft bloom of the projector's light that swells from the middle of the picture, closes
-  // over it for a moment, and thins away: slow in, slower out.
+  // the loading art arrives with the cover and stays until the cover has faded away
+  const [art, setArt] = useState(null)
+  useEffect(() => {
+    if (s.veil) {
+      setArt(s.to)
+      return undefined
+    }
+    const t = setTimeout(() => setArt(null), 700)
+    return () => clearTimeout(t)
+  }, [s.veil, s.to])
+  // A bloom of the projector's light swells from the middle of the picture and closes over it;
+  // the place being opened builds itself inside it; then both thin away.
   return (
-    <div aria-hidden='true' className='pointer-events-none fixed inset-0 z-20 overflow-hidden'>
+    <div className='pointer-events-none fixed inset-0 z-20 overflow-hidden'>
       <div
+        aria-hidden='true'
         className='absolute inset-0'
         style={{
           opacity: s.veil ? 1 : 0,
-          transition: `opacity ${s.veil ? 520 : 900}ms cubic-bezier(0.4, 0, 0.2, 1)`,
+          transition: `opacity ${s.veil ? 480 : 900}ms cubic-bezier(0.4, 0, 0.2, 1)`,
           background: '#07090e',
         }}
       />
       <div
-        className='absolute left-1/2 top-[55%] aspect-square w-[160vmax]'
+        aria-hidden='true'
+        className='absolute left-1/2 top-1/2 aspect-square w-[160vmax]'
         style={{
           opacity: s.veil ? 1 : 0,
           transform: `translate(-50%, -50%) scale(${s.veil ? 1 : 0.35})`,
           transition: s.veil ? 'opacity 420ms ease-out, transform 620ms cubic-bezier(0.22, 1, 0.36, 1)' : 'opacity 900ms ease-in-out, transform 1100ms ease-out',
-          background: 'radial-gradient(circle, rgba(190,246,255,.95) 0%, rgba(57,216,255,.75) 14%, rgba(16,74,104,.55) 34%, rgba(7,9,14,0) 62%)',
+          background: 'radial-gradient(circle, rgba(57,216,255,.34) 0%, rgba(30,140,180,.30) 14%, rgba(16,74,104,.40) 32%, rgba(7,9,14,0) 60%)',
         }}
       />
+      {art && (
+        <div
+          className='absolute inset-0 flex items-center justify-center'
+          style={{ opacity: s.veil ? 1 : 0, transform: s.veil ? 'none' : 'scale(1.12)', transition: 'opacity 420ms ease-in, transform 700ms ease-in' }}
+        >
+          <PlaceLoader to={art} />
+        </div>
+      )}
     </div>
   )
 }

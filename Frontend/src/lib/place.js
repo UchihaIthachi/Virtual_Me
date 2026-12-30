@@ -37,6 +37,7 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
     cam: start, // where the camera is heading: studio | room
     busy: false, // a move between the two is running: more clicks are ignored
     veil: false, // the soft cover over the picture while the scene is swapped
+    to: start, // the place being opened: the cover shows its loading art
     lighting: 'on',
     environment: 'day',
     centre: 'journey',
@@ -72,17 +73,29 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
 
   // Room → studio: the camera flies into the projector, the veil covers the swap.
   // Studio → room: the veil first, then the camera pulls back out.
-  // The first visit has to download the room: the veil stays closed until it has been drawn.
+  // Under the veil the new place builds itself as a drawing (components/PlaceLoader.jsx). The veil
+  // opens when that drawing is finished AND the real place has been drawn, whichever is later.
   let ready = false
   let holding = false
+  let trip = 0
   const lift = () => {
     if (!holding) return
     holding = false
     set({ veil: false })
   }
+  const openVeil = (ms, late) => {
+    const mine = ++trip
+    wait(() => {
+      if (mine !== trip) return
+      holding = true
+      if (ready) lift()
+    }, ms)
+    wait(() => mine === trip && lift(), late) // never keep anyone waiting behind the veil
+  }
   const go = (to) => {
     if (state.busy || state.place === to) return false
     holding = false
+    ready = false
     if (state.board || state.desk) set({ board: false, desk: null })
     const quick = calm()
     remember(to)
@@ -90,20 +103,19 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
       // the camera glides in for GLIDE_IN seconds; the veil closes over the last part of it,
       // and the swap happens exactly as the camera arrives, so nothing moves under the veil
       const arrive = GLIDE_IN * 1000
-      set({ busy: true, cam: quick ? state.cam : 'studio' })
+      set({ busy: true, to, cam: quick ? state.cam : 'studio' })
       wait(() => set({ veil: true }), quick ? 0 : arrive - 520)
       wait(() => set({ place: 'studio', cam: 'studio' }), quick ? 260 : arrive)
-      wait(() => set({ veil: false }), quick ? 320 : arrive + 80)
-      wait(() => set({ busy: false }), quick ? 600 : arrive + 700)
+      openVeil(quick ? 500 : arrive + 420, 7000)
+      wait(() => set({ busy: false }), quick ? 700 : arrive + 900)
     } else {
       // One backward move, start to end: the camera eases back from the avatar in the studio, the
       // veil closes while it is already moving, the room takes the studio's place, and the same
       // move carries on out to the whole room. (The avatar stands at the same spot in both.)
-      set({ busy: true, cam: quick ? state.cam : 'room' })
+      set({ busy: true, to, cam: quick ? state.cam : 'room' })
       wait(() => set({ veil: true }), quick ? 0 : 380)
       wait(() => set({ place: 'room', cam: 'room' }), quick ? 420 : 920)
-      wait(() => (ready ? set({ veil: false }) : (holding = true)), quick ? 500 : 1020)
-      wait(lift, 7000) // never keep anyone waiting behind the veil
+      openVeil(quick ? 600 : 1350, 7000)
       wait(() => set({ busy: false }), quick ? 800 : GLIDE_OUT * 1000 + 100)
     }
     return true
@@ -151,13 +163,15 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
       tool: (tool) => ['pen', 'eraser'].includes(tool) && set({ tool }),
       wipe: () => set({ wipe: state.wipe + 1 }),
     },
-    /** the room has been drawn (components/Bedroom.jsx) */
-    ready: () => {
+    /** a place has really been drawn (Bedroom.jsx and the Studio in Experience.jsx) */
+    ready: (which) => {
+      if (which !== state.place) return
       ready = true
       lift()
     },
     fail: () => {
       holding = false
+      trip++
       // the room did not load: back to the studio, and say so
       remember('studio')
       set({ place: 'studio', cam: 'studio', busy: false, veil: false, failed: true })

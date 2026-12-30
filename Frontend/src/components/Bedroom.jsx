@@ -748,7 +748,7 @@ const Scene = () => {
   const drawn = useRef(0);
   useFrame(({ scene }) => {
     if (scene.fog) scene.fog = null; // never the studio's fog: it would hide everything in here
-    if (drawn.current < 3 && ++drawn.current === 3) place.ready();
+    if (drawn.current < 3 && ++drawn.current === 3) place.ready("room");
   });
   const [awake, setAwake] = useState(false);
   return (

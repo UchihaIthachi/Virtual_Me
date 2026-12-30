@@ -115,3 +115,27 @@ body::after {
   .room-rise, .room-swap, .room-pop { animation: none; }
   .room-window { transition: opacity 120ms linear; transform: none !important; }
 }
+
+/* Loading art between the two places (components/PlaceLoader.jsx). Only transform and opacity
+   move, so it keeps going while the page is busy preparing the 3D scene. */
+@keyframes load-drop {
+  from { opacity: 0; transform: translateY(-34px); }
+}
+@keyframes load-slice {
+  from { opacity: 0; transform: translateX(var(--from, 40px)); }
+}
+@keyframes load-scan {
+  0% { opacity: 0; transform: translateY(4%); }
+  15%, 85% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(96%); }
+}
+@keyframes load-spin { to { transform: rotate(360deg); } }
+@keyframes load-pulse { 50% { opacity: 0.35; transform: scale(0.86); } }
+.load-drop { animation: load-drop 460ms cubic-bezier(0.22, 1.2, 0.36, 1) backwards; will-change: transform, opacity; }
+.load-slice { animation: load-slice 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; will-change: transform, opacity; }
+.load-scan { opacity: 0; animation: load-scan 1500ms ease-in-out 300ms infinite; will-change: transform, opacity; }
+.load-spin { animation: load-spin 7s linear infinite; }
+.load-pulse { animation: load-pulse 1400ms ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .load-drop, .load-slice, .load-scan, .load-spin, .load-pulse { animation: none; }
+}
