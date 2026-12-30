@@ -746,7 +746,8 @@ const Whiteboard = () => {
 const Scene = () => {
   // tell the store once the room has really been drawn (the first frame builds its shaders)
   const drawn = useRef(0);
-  useFrame(() => {
+  useFrame(({ scene }) => {
+    if (scene.fog) scene.fog = null; // never the studio's fog: it would hide everything in here
     if (drawn.current < 3 && ++drawn.current === 3) place.ready();
   });
   const [awake, setAwake] = useState(false);

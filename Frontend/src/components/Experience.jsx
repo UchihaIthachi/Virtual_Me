@@ -16,6 +16,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -204,7 +205,7 @@ export const Experience = () => {
   const flying = pl.busy && pl.cam === "studio" && inRoom;
   const drawing = roomCam && (pl.board || !!pl.desk); // the camera is close to something and ignores the pointer
   const current = stageFull ? "bubble" : roomCam && pl.desk ? `desk${pl.desk}` : drawing ? "board" : roomCam ? "room" : flying ? "full" : bigMove ? "full" : panelUp ? "under" : view;
-  const back = stageFull || panelUp ? 1 : roomCam ? (aspect < 0.8 ? 1.9 : aspect < 1.2 ? 1.35 : 1) : aspect < 0.8 ? 1.45 : aspect < 1.2 ? 1.2 : 1;
+  const back = stageFull || panelUp ? 1 : roomCam ? (aspect < 0.8 ? Math.max(1.9, 1.12 / aspect) : aspect < 1.2 ? 1.35 : 1) : aspect < 0.8 ? 1.45 : aspect < 1.2 ? 1.2 : 1;
   const at = (v) => {
     const [x, y, z, tx, ty, tz] = VIEWS[v];
     const lens = v === "face" ? LENS_BACK : 1;
@@ -338,8 +339,8 @@ export const Experience = () => {
     p.fps = st.length;
   }, -1);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("debug")) window.__vmCam = { camera, follow: follow.current, gl };
-  }, [camera, gl]);
+    if (new URLSearchParams(window.location.search).has("debug")) window.__vmCam = { scene, camera, follow: follow.current, gl };
+  }, [scene, camera, gl]);
   useFrame((_, delta) => {
     const cc = cameraControls.current;
     const f = follow.current;
@@ -380,7 +381,7 @@ export const Experience = () => {
       <CameraControls
         ref={cameraControls}
         minDistance={drawing || pl.busy ? 0.8 : roomCam ? 15 : 0.8}
-        maxDistance={roomCam || pl.busy ? 60 : 7}
+        maxDistance={roomCam || pl.busy ? 90 : 7}
         minPolarAngle={roomCam && !drawing && !pl.busy ? 0.75 : 0}
         maxPolarAngle={drawing || pl.busy ? Math.PI : roomCam ? 1.36 : Math.PI / 2 - 0.05}
         minAzimuthAngle={roomCam && !drawing && !pl.busy ? ROOM_AZIMUTH - 0.5 : -Infinity}
@@ -421,6 +422,19 @@ export const Experience = () => {
   );
 };
 
+// The studio fades to black a few steps away. The room is much larger than that, so this fog must
+// be gone there: on a phone it once stayed on after the switch and hid the whole room.
+const StudioFog = () => {
+  const scene = useThree((st) => st.scene);
+  useLayoutEffect(() => {
+    scene.fog = new THREE.Fog("#07090e", 5, 13);
+    return () => {
+      scene.fog = null;
+    };
+  }, [scene]);
+  return null;
+};
+
 // The original place: the dark studio with its lights, mirror floor and screens.
 const Studio = ({ q, stageFull }) => {
   return (
@@ -432,7 +446,7 @@ const Studio = ({ q, stageFull }) => {
       <spotLight position={[-2.5, 3, -2]} angle={0.6} penumbra={0.9} intensity={2.2} color="#f1f5f9" />
       <spotLight position={[2.5, 3, -2]} angle={0.6} penumbra={0.9} intensity={1.6} color="#34d399" />
       {/* studio: depth fog, light halo, mirror floor with a faint grid */}
-      <fog attach="fog" args={["#07090e", 5, 13]} />
+      <StudioFog />
       <Halo />
       <Floor />
       <Grid
