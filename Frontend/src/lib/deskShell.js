@@ -3,7 +3,7 @@
 // a mistyped command gets a suggestion, and Tab completes. Pure: it returns
 // lines and at most one action, and the window (components/Desk.jsx) carries
 // the action out.
-import { LINKS, MERGED, PROJECTS, RESUMES, resumeUrl } from './roomData.js'
+import { LINKS, MERGED, PROJECTS, projectUrl, RESUMES, resumeUrl } from './roomData.js'
 
 export const COMMANDS = ['help', 'whoami', 'neofetch', 'ls', 'cat', 'projects', 'oss', 'git', 'resume', 'contact', 'open', 'status', 'lights', 'night', 'day', 'clear', 'history', 'date', 'echo', 'sudo', 'exit']
 // whole phrases, for the grey completion that appears while typing
@@ -34,7 +34,7 @@ export function ghostFor(input, history = []) {
   return hit ? hit.slice(input.length) : ''
 }
 
-const projects = () => [L('Projects (click one to see it on the portfolio):', 'head'), ...PROJECTS.map((p, i) => A(`  ${String(i + 1).padStart(2, '0')}  ${p}`, LINKS.projects)), L('The full list, with code and write-ups, is on the portfolio.', 'dim')]
+const projects = () => [L('Projects (click one to see it on the portfolio):', 'head'), ...PROJECTS.map((p, i) => A(`  ${String(i + 1).padStart(2, '0')}  ${p}`, projectUrl(p))), L('The full list, with code and write-ups, is on the portfolio.', 'dim')]
 const oss = () => [L('Merged open-source work:', 'head'), ...MERGED.map(([p, what]) => A(`  ${p.padEnd(10)} ${what}`, LINKS.oss)), C('`open oss` for the story behind each one.', 'open oss', 'dim')]
 const contact = () => [L('Get in touch:', 'head'), A('  GitHub    github.com/UchihaIthachi', LINKS.github), A('  LinkedIn  linkedin.com/in/harshana-lakshara', LINKS.linkedin), A('  Site      harshanalf.netlify.app', LINKS.portfolio)]
 
@@ -117,7 +117,7 @@ export function runShell(raw, ctx = {}) {
     case 'lights': {
       const v = (args[1] || '').toLowerCase()
       if (v !== 'on' && v !== 'off') return { lines: [L('usage: lights on|off', 'bad')] }
-      return { lines: [L(v === 'off' ? 'Lights off. Look behind this window.' : 'Lights on.', 'good')], action: { room: ['setLighting', v] } }
+      return { lines: [L(v === 'off' ? 'Lights off. Look around the monitor.' : 'Lights on.', 'good')], action: { room: ['setLighting', v] } }
     }
     case 'night':
       return { lines: [L("It's night outside now.", 'good')], action: { room: ['setEnvironment', 'night'] } }

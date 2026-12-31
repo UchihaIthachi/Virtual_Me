@@ -48,5 +48,5 @@ export const BOARD_VIEW = [...toWorld([BOARD.at[0], BOARD.at[1], BOARD.at[2] + 2
 
 /** the three screens on the desk wall (they face +x in the model), and a close view of each */
 export const SCREENS = { centre: [-3.775, 2.47, -1.13], portrait: [-4.05, 2.62, 0.62], wall: [-4.05, 3.95, -1.13] }
-const facing = ([x, y, z], d) => [...toWorld([x + d, y + 0.05, z]), ...toWorld([x, y, z])]
+const facing = ([x, y, z], d) => [...toWorld([x + d, y, z]), ...toWorld([x, y, z])]
 export const DESK_VIEWS = { centre: facing(SCREENS.centre, 2.5), portrait: facing(SCREENS.portrait, 2.6), wall: facing(SCREENS.wall, 2.3) }

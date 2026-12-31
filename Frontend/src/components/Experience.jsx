@@ -32,6 +32,7 @@ import { Room } from "./Room";
 import { createHologram } from "../lib/hologram";
 import { GLIDE_IN, GLIDE_OUT, place } from "../lib/place";
 import { loadRoom } from "../lib/preloadRoom";
+import { fit, screenFor, surface } from "../lib/screenFit";
 import { BOARD_VIEW, DESK_VIEWS, ROOM_AZIMUTH, ROOM_RIGHT, ROOM_VIEW } from "../lib/roomSpace";
 
 // the second place (a bedroom): its code and its model load only when someone goes there
@@ -204,13 +205,21 @@ export const Experience = () => {
   // flying into the projector ends on the studio's full view, whatever view was picked before
   const flying = pl.busy && pl.cam === "studio" && inRoom;
   const drawing = roomCam && (pl.board || !!pl.desk); // the camera is close to something and ignores the pointer
-  const current = stageFull ? "bubble" : roomCam && pl.desk ? `desk${pl.desk}` : drawing ? "board" : roomCam ? "room" : flying ? "full" : bigMove ? "full" : panelUp ? "under" : view;
+  const vw = useThree((st) => st.size.width);
+  const vh = useThree((st) => st.size.height);
+  const onScreen = screenFor(pl.desk, vw, vh); // which monitor the computer runs on
+  const current = stageFull ? "bubble" : roomCam && pl.desk ? `desk${onScreen}` : drawing ? "board" : roomCam ? "room" : flying ? "full" : bigMove ? "full" : panelUp ? "under" : view;
   const back = stageFull || panelUp ? 1 : roomCam ? (aspect < 0.8 ? Math.max(1.9, 1.12 / aspect) : aspect < 1.2 ? 1.35 : 1) : aspect < 0.8 ? 1.45 : aspect < 1.2 ? 1.2 : 1;
   const at = (v) => {
     const [x, y, z, tx, ty, tz] = VIEWS[v];
     const lens = v === "face" ? LENS_BACK : 1;
     // the room is seen from a corner, so stepping back moves the camera along its whole line of sight
-    if (v === "board" || v.startsWith("desk")) {
+    if (v.startsWith("desk")) {
+      // straight in front of the monitor, at the distance where it fills most of the picture
+      const far = fit(onScreen, vw, vh, FOV).distance / Math.hypot(x - tx, y - ty, z - tz);
+      return [tx + (x - tx) * far, ty + (y - ty) * far, tz + (z - tz) * far, tx, ty, tz];
+    }
+    if (v === "board") {
       // a tall, narrow screen has to stand further back to see the whole board
       const far = aspect < 0.8 ? 2.3 : aspect < 1.25 ? 1.5 : 1;
       return [tx + (x - tx) * far, ty + (y - ty) * far, tz + (z - tz) * far, tx, ty, tz];
@@ -249,7 +258,7 @@ export const Experience = () => {
     if (current === "room") cc.normalizeRotations();
     cc.setLookAt(...at(current), !(pl.busy && calm)); // reduced motion: no travel between places
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, back]);
+  }, [current, back, current.startsWith("desk") ? `${vw}x${vh}` : ""]);
   useFrame(() => {
     const g = glide.current;
     const cc = cameraControls.current;
@@ -286,6 +295,7 @@ export const Experience = () => {
     if (!inRoom) holo.restore();
   }, [inRoom, holo]);
   useFrame((st) => {
+    if (avatarBox.current) avatarBox.current.visible = !(inRoom && surface.tall);
     if (!inRoom || !CYAN_HOLO) return;
     holo.put(avatarBox.current); // also catches a model that finished loading after the switch
     holo.tick(st.clock.elapsedTime);

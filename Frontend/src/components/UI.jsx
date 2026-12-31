@@ -360,6 +360,8 @@ export const UI = ({ hidden }) => {
         className='pointer-events-none fixed inset-0 z-10 flex flex-col justify-between'
         style={{
           padding: compact ? '10px 10px' : '20px 24px',
+          // someone is using a computer in the room: only that computer is on the page
+          visibility: where.desk ? 'hidden' : 'visible',
           paddingBottom: `max(${compact ? 10 : 20}px, env(safe-area-inset-bottom))`,
           paddingTop: `max(${compact ? 10 : 20}px, env(safe-area-inset-top))`,
         }}

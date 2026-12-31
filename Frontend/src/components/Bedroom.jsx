@@ -8,12 +8,13 @@
 // (CC BY 4.0), with its screens, PC panel and lighting replaced.
 
 import { Html, useGLTF } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Component, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import { place } from "../lib/place";
 import { LINKS, PROJECTS } from "../lib/roomData";
-import { BOARD, FEET, S, TURN } from "../lib/roomSpace";
+import { BOARD, FEET, S, SCREENS, toWorld, TURN } from "../lib/roomSpace";
+import { corners, fit, GLASS, lay, screenFor, surface } from "../lib/screenFit";
 import { track } from "../lib/track";
 import { isSpeaking } from "../lib/voice";
 import { C, CODE_CHARS, LOG, MONO, paintEditor, paintTerminal, paintWhiteboard, useCanvasTexture } from "./Room";
@@ -235,7 +236,9 @@ const Projector = ({ awake }) => {
   const beam = useRef();
   const lamp = useRef();
   const sweep = useRef();
+  const all = useRef();
   useFrame((st, dt) => {
+    if (all.current) all.current.visible = !surface.tall; // it stands right in front of the tall monitor
     const t = st.clock.elapsedTime;
     // a thin ring of light climbs the figure, fades, and starts again: the projector "drawing" him
     if (sweep.current) {
@@ -252,7 +255,7 @@ const Projector = ({ awake }) => {
     if (lamp.current) lamp.current.intensity = THREE.MathUtils.damp(lamp.current.intensity, (awake ? 9 : 5) * (place.state.lighting === "off" ? 1.5 : 0.6), 5, dt);
   });
   return (
-    <group position={[FEET[0], 1.38, FEET[2]]}>
+    <group ref={all} position={[FEET[0], 1.38, FEET[2]]}>
       <mesh position={[0, 0.05, 0]}>
         <cylinderGeometry args={[0.34, 0.38, 0.1, 48]} />
         <meshStandardMaterial color="#1a1d24" roughness={0.35} metalness={0.6} />
@@ -549,9 +552,47 @@ const PcInside = () => {
   );
 };
 
+/**
+ * Keeps the computer (components/Desk.jsx, ordinary page content) laid on the glass of its monitor
+ * while the camera moves. It fades in once the monitor is large enough to read.
+ */
+const OnGlass = () => {
+  const { desk } = usePlace();
+  const size = useThree((st) => st.size);
+  const screen = screenFor(desk, size.width, size.height);
+  const points = useMemo(() => screen && corners(screen).map((c) => new THREE.Vector3(...toWorld(c))), [screen]);
+  const v = useMemo(() => new THREE.Vector3(), []);
+  const tall = useMemo(() => new THREE.Vector3(...toWorld(SCREENS.portrait)), []);
+  useEffect(() => () => (surface.tall = false), []);
+  useFrame(({ camera }) => {
+    const away = camera.position.distanceTo(tall);
+    if (screen === "portrait" && away < 4.4) surface.tall = true;
+    else if (away > 4.6) surface.tall = false;
+    const el = surface.el;
+    if (!el || !points) return;
+    const { w, h } = fit(screen, size.width, size.height, camera.fov);
+    camera.updateMatrixWorld();
+    let behind = false;
+    const p = points.map((c) => {
+      v.copy(c).project(camera);
+      if (v.z > 1) behind = true;
+      return [((v.x + 1) / 2) * size.width, ((1 - v.y) / 2) * size.height];
+    });
+    const css = behind ? null : lay(w, h, p);
+    const near = Math.abs(p[3][1] - p[0][1]) / h; // 1 = the camera has arrived
+    const seen = css ? THREE.MathUtils.smoothstep(near, 0.45, 0.8) : 0;
+    if (css) el.style.transform = css;
+    el.style.opacity = seen;
+    el.style.visibility = seen > 0.01 ? "visible" : "hidden";
+  });
+  return null;
+};
+
 const Screens = () => {
-  const { centre, focus, desk } = usePlace();
-  // while one screen's computer is open, the other two are put away so they don't show behind its window
+  const { centre, focus, desk: opened } = usePlace();
+  const size = useThree((st) => st.size);
+  const desk = screenFor(opened, size.width, size.height);
+  // while one screen's computer is in use, the other two are put away
   const show = (id) => !desk || desk === id;
   const [terminal, drawTerminal] = useCanvasTexture(640, 362, paintTerminal);
   const [projects] = useCanvasTexture(640, 362, paintProjects);
@@ -577,15 +618,15 @@ const Screens = () => {
     <>
       {/* centre monitor: the model's own screen, with our picture just in front of it. Clicking opens the desktop. */}
       <Spot visible={show("centre")} label="Open the desktop" go={() => place.desk.open("centre")} size={[0.3, 1.45, 2.5]} dot={[0.2, 0.62, 1.12]} labelAt={[0.3, 1.0, 0]} position={[-3.775, 2.47, -1.13]}>
-        <Face map={centre === "projects" ? projects : terminal} w={2.3} h={1.3} glow={focus === "centre"} />
+        <Face map={centre === "projects" ? projects : terminal} w={GLASS.centre.w} h={GLASS.centre.h} glow={focus === "centre"} />
       </Spot>
       {/* portrait monitor on the wall beside it: the projects */}
       <Spot visible={show("portrait")} label="Open the files" go={() => place.desk.open("portrait")} size={[0.3, 1.6, 0.95]} dot={[0.2, 0.72, 0.4]} labelAt={[0.3, 1.05, 0]} position={[-4.05, 2.62, 0.62]}>
-        <Slab map={editor} w={0.8} h={1.45} />
+        <Slab map={editor} w={GLASS.portrait.w} h={GLASS.portrait.h} />
       </Spot>
       {/* wide monitor mounted above: the status monitor */}
       <Spot visible={show("wall")} label="Open the monitor" go={() => place.desk.open("wall")} size={[0.3, 1.15, 2.5]} dot={[0.2, 0.5, 1.12]} labelAt={[0.3, 0.85, 0]} position={[-4.05, 3.95, -1.13]}>
-        <Slab map={pulls} w={2.3} h={1.0} glow={focus === "wall"} />
+        <Slab map={pulls} w={GLASS.wall.w} h={GLASS.wall.h} glow={focus === "wall"} />
       </Spot>
     </>
   );
@@ -758,6 +799,7 @@ const Scene = () => {
         <Sky />
         <Model />
         <Screens />
+        <OnGlass />
         <PcInside />
         <Projector awake={awake} />
         <Spot label="Enter virtual world" go={() => place.go("studio")} onOver={setAwake} size={[0.9, 1.6, 0.9]} dot={[0.42, -0.68, 0.42]} labelAt={[0, 1.0, 0]} position={[FEET[0], 2.22, FEET[2]]} />
