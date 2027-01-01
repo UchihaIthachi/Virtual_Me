@@ -7,13 +7,14 @@
 // what each screen shows. The model is "Low Poly Isometric Room" by amurin
 // (CC BY 4.0), with its screens, PC panel and lighting replaced.
 
-import { Html, useGLTF } from "@react-three/drei";
+import { Html, useGLTF, Sparkles } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Component, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import { place } from "../lib/place";
 import { PROJECTS } from "../lib/roomData";
 import { PARTS } from "../lib/books";
+import { TOUR } from "../lib/tour";
 import { BOARD, FEET, PC, S, SCREENS, SHELF, toWorld, TURN } from "../lib/roomSpace";
 import { corners, fit, GLASS, lay, screenFor, surface } from "../lib/screenFit";
 import { track } from "../lib/track";
@@ -161,8 +162,8 @@ const Slab = ({ map, w, h, glow, ...rest }) => (
  */
 const Spot = ({ label, href, go, size, dot = [0, 0, 0], labelAt = [0, 0, 0], onOver, children, ...rest }) => {
   const [over, setOver] = useState(false);
-  const { desk, board, shelf, pc } = usePlace();
-  const near = !!desk || board || shelf || pc; // the camera is close to a screen or the whiteboard: no markers in the way
+  const { desk, board, shelf, pc, tour } = usePlace();
+  const near = !!desk || board || shelf || pc || tour !== null; // the camera is close to a screen or the whiteboard: no markers in the way
   const pulse = useRef();
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(...size)), [size]);
   useEffect(() => () => edges.dispose(), [edges]);
@@ -239,7 +240,7 @@ const Projector = ({ awake }) => {
   const sweep = useRef();
   const all = useRef();
   useFrame((st, dt) => {
-    if (all.current) all.current.visible = !surface.tall && !place.state.pc; // it stands in front of the tall monitor and the PC
+    if (all.current) all.current.visible = !surface.tall && !place.state.pc && TOUR[place.state.tour]?.view !== "pc"; // it stands in front of the tall monitor and the PC
     const t = st.clock.elapsedTime;
     // a thin ring of light climbs the figure, fades, and starts again: the projector "drawing" him
     if (sweep.current) {
@@ -644,6 +645,68 @@ const PcParts = () => {
   );
 };
 
+/** A clock over the door that shows the real time in Colombo, where I am. */
+const WallClock = () => {
+  const face = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#1c2230";
+    g.beginPath();
+    g.arc(128, 128, 128, 0, 7);
+    g.fill();
+    g.fillStyle = "#f6f1e4";
+    g.beginPath();
+    g.arc(128, 128, 112, 0, 7);
+    g.fill();
+    g.strokeStyle = "#1c2230";
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.lineWidth = i % 3 ? 4 : 9;
+      g.beginPath();
+      g.moveTo(128 + Math.sin(a) * (i % 3 ? 96 : 88), 128 - Math.cos(a) * (i % 3 ? 96 : 88));
+      g.lineTo(128 + Math.sin(a) * 104, 128 - Math.cos(a) * 104);
+      g.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+  useEffect(() => () => face.dispose(), [face]);
+  const hour = useRef();
+  const minute = useRef();
+  const second = useRef();
+  useFrame(() => {
+    // Colombo is five and a half hours ahead of UTC all year
+    const ms = Date.now() + 5.5 * 3600e3;
+    const s = Math.floor(ms / 1000) % 60; // the second hand ticks
+    const m = (ms / 60e3) % 60;
+    const h = (ms / 3600e3) % 12;
+    second.current.rotation.z = -(s / 60) * Math.PI * 2;
+    minute.current.rotation.z = -(m / 60) * Math.PI * 2;
+    hour.current.rotation.z = -(h / 12) * Math.PI * 2;
+  });
+  const hand = (ref, len, wide, colour, z) => (
+    <group ref={ref} position-z={z}>
+      <mesh position-y={len / 2 - 0.03}>
+        <planeGeometry args={[wide, len]} />
+        <meshBasicMaterial color={colour} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+  return (
+    <group position={[-4.13, 5.78, 3.25]} rotation-y={Math.PI / 2}>
+      <mesh>
+        <circleGeometry args={[0.44, 40]} />
+        <meshStandardMaterial map={face} roughness={0.8} transparent />
+      </mesh>
+      {hand(hour, 0.23, 0.035, "#1c2230", 0.004)}
+      {hand(minute, 0.34, 0.024, "#1c2230", 0.008)}
+      {hand(second, 0.36, 0.01, "#d1121f", 0.012)}
+    </group>
+  );
+};
+
 const Screens = () => {
   const { centre, focus, desk: opened, pc } = usePlace();
   const size = useThree((st) => st.size);
@@ -864,6 +927,9 @@ const Scene = () => {
         {!s.pc && <Spot label="Look inside the PC" go={() => place.pc.open()} size={[1.75, 1.75, 0.85]} dot={[0.7, 0.75, 0.45]} labelAt={[0, 1.15, 0]} position={[-3.2, 2.2, -3.18]} />}
         {s.pc && <PcParts />}
         <Shelf state={s} />
+        <WallClock />
+        {/* dust in the light from the window, by day */}
+        {s.environment === "day" && <Sparkles count={26} scale={[2.2, 2.4, 2.2]} position={[1.35, 3.1, -2.9]} size={1.6} speed={0.12} opacity={0.45} color="#fff1cf" />}
         {!s.shelf && <Spot label="Take a book" go={() => place.shelf.open()} size={[2.5, 1.35, 1.0]} dot={[1.1, 0.5, 0.5]} labelAt={[0, 0.95, 0]} position={[SHELF.at[0], 4.75, -3.72]} />}
         <Spot label={s.lighting === "on" ? "Turn the lights off" : "Turn the lights on"} go={() => place.apply("setLighting", s.lighting === "on" ? "off" : "on")} size={[0.75, 0.85, 0.75]} dot={[0.3, 0.38, 0.38]} labelAt={[0, 0.7, 0]} position={[0.245, 1.36, -3.31]} />
         <Spot label={s.environment === "day" ? "Make it night" : "Make it day"} go={() => place.apply("setEnvironment", s.environment === "day" ? "night" : "day")} size={[2.1, 2.2, 0.3]} dot={[0.95, 1.0, 0.15]} labelAt={[0, 1.3, 0.1]} position={[1.35, 4.0, -4.2]} />

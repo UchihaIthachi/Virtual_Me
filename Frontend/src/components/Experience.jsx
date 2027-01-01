@@ -33,7 +33,8 @@ import { createHologram } from "../lib/hologram";
 import { GLIDE_IN, GLIDE_OUT, place } from "../lib/place";
 import { loadRoom } from "../lib/preloadRoom";
 import { fit, screenFor, surface } from "../lib/screenFit";
-import { BOARD_VIEW, DESK_VIEWS, PC, PC_VIEW, S as ROOM_SCALE, SHELF, SHELF_VIEW, ROOM_AZIMUTH, ROOM_RIGHT, ROOM_VIEW } from "../lib/roomSpace";
+import { TOUR } from "../lib/tour";
+import { BOARD, BOARD_VIEW, DESK_VIEWS, HOLO_AT, PC, PC_VIEW, S as ROOM_SCALE, SHELF, SHELF_VIEW, ROOM_AZIMUTH, ROOM_RIGHT, ROOM_VIEW } from "../lib/roomSpace";
 
 // the second place (a bedroom): its code and its model load only when someone goes there
 const Bedroom = lazy(loadRoom);
@@ -207,13 +208,26 @@ export const Experience = () => {
   const roomCam = pl.cam === "room" && !stageFull;
   // flying into the projector ends on the studio's full view, whatever view was picked before
   const flying = pl.busy && pl.cam === "studio" && inRoom;
-  const drawing = roomCam && (pl.board || !!pl.desk || pl.shelf || pl.pc); // the camera is close to something and ignores the pointer
+  const drawing = roomCam && (pl.board || !!pl.desk || pl.shelf || pl.pc || pl.tour !== null); // the camera is close to something and ignores the pointer
   const vw = useThree((st) => st.size.width);
   const vh = useThree((st) => st.size.height);
   const onScreen = screenFor(pl.desk, vw, vh); // which monitor the computer runs on
-  const current = stageFull ? "bubble" : roomCam && pl.desk ? `desk${onScreen}` : roomCam && pl.shelf ? "shelf" : roomCam && pl.pc ? "pc" : drawing ? "board" : roomCam ? "room" : flying ? "full" : bigMove ? "full" : panelUp ? "under" : view;
+  const current = stageFull ? "bubble" : roomCam && pl.tour !== null ? `tour${pl.tour}` : roomCam && pl.desk ? `desk${onScreen}` : roomCam && pl.shelf ? "shelf" : roomCam && pl.pc ? "pc" : drawing ? "board" : roomCam ? "room" : flying ? "full" : bigMove ? "full" : panelUp ? "under" : view;
   const back = stageFull || panelUp ? 1 : roomCam ? (aspect < 0.8 ? Math.max(1.9, 1.12 / aspect) : aspect < 1.2 ? 1.35 : 1) : aspect < 0.8 ? 1.45 : aspect < 1.2 ? 1.2 : 1;
   const at = (v) => {
+    if (v.startsWith("tour")) {
+      // a three-quarter look at each thing: between standing in front of it and the room's corner view
+      const stop = TOUR[+v.slice(4)].view;
+      if (stop === "room") return at("room");
+      const room = at("room");
+      const [fx, fy, fz, ax, ay, az] = stop === "holo" ? [...room.slice(0, 3), ...HOLO_AT] : stop === "desk" ? VIEWS.deskcentre : at(stop);
+      const front = new THREE.Vector3(fx - ax, fy - ay, fz - az);
+      const reach = stop === "holo" ? 7.5 : front.length() * (stop === "desk" ? 3.3 : aspect < 0.9 ? 1.5 : 1.7);
+      const dir = front.normalize().multiplyScalar(stop === "pc" ? 3 : 0.62).add(new THREE.Vector3(room[0] - ax, room[1] - ay, room[2] - az).normalize().multiplyScalar(0.38)).normalize();
+      // aim a little low, so the thing sits above the caption
+      const drop = reach * 0.1;
+      return [ax + dir.x * reach, ay + dir.y * reach - drop, az + dir.z * reach, ax, ay - drop, az];
+    }
     const [x, y, z, tx, ty, tz] = VIEWS[v];
     const lens = v === "face" ? LENS_BACK : 1;
     // the room is seen from a corner, so stepping back moves the camera along its whole line of sight
@@ -222,20 +236,15 @@ export const Experience = () => {
       const far = fit(onScreen, vw, vh, FOV).distance / Math.hypot(x - tx, y - ty, z - tz);
       return [tx + (x - tx) * far, ty + (y - ty) * far, tz + (z - tz) * far, tx, ty, tz];
     }
-    if (v === "shelf" || v === "pc") {
-      // stand where the whole shelf (or the PC) fits, with room for the panel under it
-      const { w, h } = v === "shelf" ? SHELF : PC;
+    if (v === "shelf" || v === "pc" || v === "board") {
+      // stand where the whole shelf (or the PC, or the board) fits, with room for the panel under it
+      const { w, h } = v === "shelf" ? SHELF : v === "pc" ? PC : { w: BOARD.w + 0.25, h: BOARD.h + 0.2 };
       const t = Math.tan((FOV * Math.PI) / 360);
-      const high = v === "pc" ? 0.56 : 0.72;
+      const high = v === "pc" ? 0.56 : v === "board" ? 0.6 : 0.72;
       const d = Math.max((h * ROOM_SCALE) / (2 * t * high), (w * ROOM_SCALE) / (2 * t * aspect * 0.94));
       const far = d / Math.hypot(x - tx, y - ty, z - tz);
-      const drop = v === "pc" ? d * t * 0.34 : d * t * (aspect < 0.9 ? 0.25 : 0.1); // aim lower, so the subject sits above the panel
+      const drop = v === "pc" ? d * t * 0.34 : v === "board" ? d * t * (aspect < 0.9 ? 0.16 : 0.1) : d * t * (aspect < 0.9 ? 0.25 : 0.1); // aim lower, so the subject sits above the panel
       return [tx + (x - tx) * far, ty + (y - ty) * far - drop, tz + (z - tz) * far, tx, ty - drop, tz];
-    }
-    if (v === "board") {
-      // a tall, narrow screen has to stand further back to see the whole board
-      const far = aspect < 0.8 ? 2.3 : aspect < 1.25 ? 1.5 : 1;
-      return [tx + (x - tx) * far, ty + (y - ty) * far, tz + (z - tz) * far, tx, ty, tz];
     }
     if (v === "room") {
       // on a wide screen the control panel sits on the right: look a little to the right, so the room sits left of it
@@ -254,6 +263,7 @@ export const Experience = () => {
   // starts at full speed and only slows at the end, which reads as a lurch over that distance,
   // so this move is driven here instead: slow start, steady middle, slow stop (glide, below).
   const glide = useRef(null);
+  const wasInside = useRef(false);
   const calm = useMemo(() => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, []);
   useEffect(() => {
     const cc = cameraControls.current;
@@ -262,16 +272,56 @@ export const Experience = () => {
       const p = cc.getPosition(new THREE.Vector3());
       const t = cc.getTarget(new THREE.Vector3());
       glide.current = { from: [p.x, p.y, p.z, t.x, t.y, t.z], to: at(current), start: performance.now(), d: current === "room" ? GLIDE_OUT : GLIDE_IN };
+      wasInside.current = current === "room";
       return;
     }
     glide.current = null;
     // Slower, gentler moves inside the room; the studio's own view changes keep their quick pace.
-    const inside = current === "room" || ["board", "shelf", "pc"].includes(current) || current.startsWith("desk");
+    const inside = current === "room" || ["board", "shelf", "pc"].includes(current) || current.startsWith("desk") || current.startsWith("tour");
     cc.smoothTime = inside ? 0.55 : 0.25;
     if (current === "room") cc.normalizeRotations();
+    // Inside the room every move eases in as well as out, and a longer way takes a little longer
+    if (inside && wasInside.current && !calm && !pl.busy) {
+      const p = cc.getPosition(new THREE.Vector3());
+      const t = cc.getTarget(new THREE.Vector3());
+      const to = at(current);
+      const far = Math.hypot(to[0] - p.x, to[1] - p.y, to[2] - p.z) + Math.hypot(to[3] - t.x, to[4] - t.y, to[5] - t.z);
+      if (far > 0.05) glide.current = { from: [p.x, p.y, p.z, t.x, t.y, t.z], to, start: performance.now(), d: Math.min(1.5, Math.max(0.75, 0.7 + far * 0.035)) };
+      return;
+    }
+    wasInside.current = inside;
     cc.setLookAt(...at(current), !(pl.busy && calm)); // reduced motion: no travel between places
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, back, drawing ? `${vw}x${vh}` : ""]);
+  // the visitor takes hold of the camera: an eased move in the room stops where it is
+  useEffect(() => {
+    const cc = cameraControls.current;
+    const take = () => {
+      if (!place.state.busy) glide.current = null;
+    };
+    cc?.addEventListener("controlstart", take);
+    return () => cc?.removeEventListener("controlstart", take);
+  }, []);
+  // Nobody has touched anything for a while: the room turns a few degrees and back, very slowly,
+  // so the picture is never quite still. Any movement of the pointer or a key stops it where it is.
+  const idle = useRef({ since: performance.now(), sway: 0 });
+  useEffect(() => {
+    const awake = () => {
+      idle.current.since = performance.now();
+      idle.current.sway = 0;
+    };
+    const on = ["pointermove", "pointerdown", "keydown", "wheel"];
+    on.forEach((n) => window.addEventListener(n, awake, { passive: true }));
+    return () => on.forEach((n) => window.removeEventListener(n, awake));
+  }, []);
+  useFrame((_, dt) => {
+    const cc = cameraControls.current;
+    if (!cc || glide.current || current !== "room" || pl.busy || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (performance.now() - idle.current.since < 7000) return;
+    idle.current.sway += Math.min(dt, 0.05);
+    // 2 degrees to one side and back, about every 20 seconds, starting from rest
+    cc.rotate(0.035 * 0.3 * Math.sin(0.3 * idle.current.sway) * Math.min(dt, 0.05), 0, false);
+  });
   useFrame(() => {
     const g = glide.current;
     const cc = cameraControls.current;
@@ -308,7 +358,7 @@ export const Experience = () => {
     if (!inRoom) holo.restore();
   }, [inRoom, holo]);
   useFrame((st) => {
-    if (avatarBox.current) avatarBox.current.visible = !(inRoom && (surface.tall || place.state.pc));
+    if (avatarBox.current) avatarBox.current.visible = !(inRoom && (surface.tall || place.state.pc || TOUR[place.state.tour]?.view === "pc"));
     if (!inRoom || !CYAN_HOLO) return;
     holo.put(avatarBox.current); // also catches a model that finished loading after the switch
     holo.tick(st.clock.elapsedTime);

@@ -2,12 +2,14 @@
 // night, and a list of everything that can be clicked in the room. The list is
 // the keyboard and screen-reader way in, and the only way on a small screen
 // where the objects are too small to tap.
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { place } from '../lib/place'
 import { preloadRoom } from '../lib/preloadRoom'
 import { track } from '../lib/track'
 import { Desk } from './Desk'
+import { BookMark, Chip, Folder, Monitor, Pen, Play, Pulse } from './DeskIcons'
 import { PlaceLoader } from './PlaceLoader'
+import { TourCard } from './RoomTour'
 import { PcTools, ShelfTools } from './ShelfTools'
 
 const usePlace = () => useSyncExternalStore(place.subscribe, () => place.state, () => place.state)
@@ -26,6 +28,24 @@ const Switch = ({ on, label, onClick }) => (
     </span>
   </button>
 )
+
+// Everything in the room that can be used, in the order of the number keys
+const THINGS = [
+  ['Computer', 'Desktop, resume, terminal', Monitor, () => place.desk.open('centre')],
+  ['Bookshelf', 'Seven books to read', BookMark, () => place.shelf.open()],
+  ['Inside the PC', 'The tools I run on', Chip, () => place.pc.open()],
+  ['Whiteboard', 'Draw on it', Pen, () => place.board.open()],
+  ['Files', 'The tall monitor', Folder, () => place.desk.open('portrait')],
+  ['Live status', 'The wall monitor', Pulse, () => place.desk.open('wall')],
+]
+const use = (i) => {
+  track('room', { label: THINGS[i][0], target: 'room' })
+  THINGS[i][3]()
+}
+const startTour = () => {
+  track('room', { label: 'Tour started', target: 'tour' })
+  place.tour.start()
+}
 
 export const RoomHud = () => {
   const s = usePlace()
@@ -46,6 +66,26 @@ export const RoomHud = () => {
     const t = setTimeout(() => setHint(false), 9000)
     return () => clearTimeout(t)
   }, [s.place])
+
+  // Keys for the room's overview: 1 to 6 open the things, T starts the tour, L and N switch the light and the time of day.
+  // Not while something is open (each has its own keys), and never while someone is typing.
+  const free = s.place === 'room' && !s.veil && !s.busy && !s.board && !s.shelf && !s.pc && !s.desk && s.tour === null
+  const now = useRef({})
+  now.current = { free, s }
+  useEffect(() => {
+    const key = (e) => {
+      const el = e.target
+      if (!now.current.free || e.metaKey || e.ctrlKey || e.altKey || el?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName)) return
+      const k = e.key.toLowerCase()
+      const st = now.current.s
+      if (k >= '1' && k <= String(THINGS.length)) use(+k - 1)
+      else if (k === 't') startTour()
+      else if (k === 'l') place.apply('setLighting', st.lighting === 'on' ? 'off' : 'on')
+      else if (k === 'n') place.apply('setEnvironment', st.environment === 'day' ? 'night' : 'day')
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
 
   // small screens have no room in the header: the Studio | Room switch sits here
   const picker = (
@@ -90,13 +130,7 @@ export const RoomHud = () => {
     track('vm_action', { label: `Room · ${action} ${value}` })
     place.apply(action, value)
   }
-  // everything else that can be used in the room, all of it without leaving
-  const things = [
-    ['Bookshelf: take a book', 'Bookshelf', () => place.shelf.open()],
-    ['Inside the PC: what I run on', 'Inside the PC', () => place.pc.open()],
-    ['Tall monitor: files', 'Tall monitor', () => place.desk.open('portrait')],
-    ['Wall monitor: live status', 'Wall monitor', () => place.desk.open('wall')],
-  ]
+  if (s.tour !== null) return <TourCard s={s} />
   if (s.board) return <BoardTools s={s} />
   if (s.shelf) return <ShelfTools s={s} />
   if (s.pc) return <PcTools s={s} />
@@ -105,15 +139,48 @@ export const RoomHud = () => {
     <>
       {picker}
       {hint && (
+        <div role='status' className='glass room-rise fixed inset-x-0 bottom-[84px] z-40 mx-auto flex lg:bottom-auto lg:top-20 w-fit max-w-[94vw] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-xs font-medium text-white/90'>
+          <span>Click anything with a dot.</span>
+          <button
+            type='button'
+            onClick={() => {
+              setHint(false)
+              startTour()
+            }}
+            className='flex min-h-[34px] items-center gap-1.5 rounded-full bg-white px-3 font-semibold text-slate-900 hover:bg-slate-200'
+          >
+            <Play /> Take the tour
+          </button>
+          <button type='button' aria-label='Close this tip' onClick={() => setHint(false)} className='flex h-[34px] w-8 items-center justify-center rounded-full text-base text-white/70 hover:bg-white/10 hover:text-white'>
+            ×
+          </button>
+        </div>
+      )}
+      {/* phones and tablets: the things to use are one tap away, along the bottom */}
+      <nav aria-label='Things to use' className='glass room-rise fixed inset-x-0 bottom-3 z-30 mx-auto flex w-fit max-w-[96vw] gap-0.5 rounded-2xl p-1 text-white lg:hidden'>
+        {[['Tour', Play, startTour], ...THINGS.slice(0, 4).map(([name, , Icon], i) => [['Computer', 'Books', 'PC', 'Board'][i], Icon, () => use(i)])].map(([name, Icon, go]) => (
+          <button key={name} type='button' onClick={go} className='flex min-h-[52px] w-[58px] flex-col items-center justify-center gap-1 rounded-xl text-[10.5px] font-semibold text-white/90 transition active:bg-white/20 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300'>
+            <span className='text-cyan-300'>
+              <Icon />
+            </span>
+            {name}
+          </button>
+        ))}
         <button
           type='button'
-          onClick={() => setHint(false)}
-          className='glass fixed left-1/2 top-20 z-40 max-w-[92vw] -translate-x-1/2 rounded-full px-4 py-2 text-xs font-medium text-white/90'
+          disabled={s.busy}
+          onClick={() => {
+            track('room', { label: 'Enter virtual world', target: 'studio' })
+            place.go('studio')
+          }}
+          className='min-h-[52px] w-[58px] rounded-xl bg-cyan-300 text-[11px] font-bold leading-tight text-slate-900 disabled:opacity-60'
         >
-          Explore the room: use the computers, take a book, look inside the PC, draw on the board.
+          Talk
+          <br />
+          to me
         </button>
-      )}
-      <section aria-label='Room controls' className='room-rise glass fixed right-3 top-[120px] z-30 w-60 max-w-[70vw] rounded-2xl p-2 text-white sm:right-6 lg:top-20'>
+      </nav>
+      <section aria-label='Room controls' className='room-rise glass fixed right-3 top-[120px] z-30 w-64 max-w-[78vw] rounded-2xl p-2 text-white sm:right-6 lg:top-20'>
         <button
           type='button'
           aria-expanded={open}
@@ -124,57 +191,42 @@ export const RoomHud = () => {
           <span aria-hidden='true'>{open ? '–' : '+'}</span>
         </button>
         {open && (
-          <div className='room-swap mt-1 flex flex-col gap-1.5'>
-            <Switch on={s.lighting === 'on'} label='Lights' onClick={() => act('setLighting', s.lighting === 'on' ? 'off' : 'on')} />
-            <Switch on={s.environment === 'day'} label={s.environment === 'day' ? 'Daytime' : 'Night'} onClick={() => act('setEnvironment', s.environment === 'day' ? 'night' : 'day')} />
-            <Switch on={s.centre === 'projects'} label='Projects on the centre monitor' onClick={() => act('setCentre', s.centre === 'projects' ? 'journey' : 'projects')} />
-            <button
-              type='button'
-              disabled={s.busy}
-              onClick={() => {
-                track('room', { label: 'Enter virtual world', target: 'studio' })
-                place.go('studio')
-              }}
-              className='min-h-[44px] rounded-xl bg-cyan-300 px-3 text-left text-xs font-bold text-slate-900 transition hover:bg-cyan-200 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white'
-            >
-              Talk to me: enter the studio
-            </button>
-            <button
-              type='button'
-              onClick={() => {
-                track('room', { label: 'Open the desktop', target: 'desktop' })
-                place.desk.open('centre')
-              }}
-              className='min-h-[44px] rounded-xl bg-white/90 px-3 text-left text-xs font-bold text-slate-900 transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300'
-            >
-              Computer: terminal, resume, status
-            </button>
-            <button
-              type='button'
-              onClick={() => {
-                track('room', { label: 'Draw on the whiteboard', target: 'whiteboard' })
-                place.board.open()
-              }}
-              className='min-h-[44px] rounded-xl bg-white/90 px-3 text-left text-xs font-bold text-slate-900 transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300'
-            >
-              Whiteboard: draw on it
-            </button>
-            <ul className='flex flex-col'>
-              {things.map(([label, name, go]) => (
+          <div className='room-swap mt-1 flex max-h-[calc(100vh-190px)] flex-col gap-1.5 overflow-y-auto'>
+            <div className='grid grid-cols-2 gap-1.5'>
+              <button type='button' onClick={startTour} className='flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white px-2 text-xs font-bold text-slate-900 transition hover:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300'>
+                <Play /> Take the tour
+              </button>
+              <button
+                type='button'
+                disabled={s.busy}
+                onClick={() => {
+                  track('room', { label: 'Enter virtual world', target: 'studio' })
+                  place.go('studio')
+                }}
+                className='min-h-[44px] rounded-xl bg-cyan-300 px-2 text-xs font-bold text-slate-900 transition hover:bg-cyan-200 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white'
+              >
+                Talk to me
+              </button>
+            </div>
+            <ul className='grid grid-cols-2 gap-1.5' aria-label='Things to use'>
+              {THINGS.map(([name, what, Icon], i) => (
                 <li key={name}>
-                  <button
-                    type='button'
-                    onClick={() => {
-                      track('room', { label: name, target: 'room' })
-                      go()
-                    }}
-                    className='flex min-h-[36px] w-full items-center rounded-lg px-3 text-left text-xs text-white/75 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300'
-                  >
-                    {label}
+                  <button type='button' onClick={() => use(i)} className='group relative flex h-full min-h-[76px] w-full flex-col items-start gap-1 rounded-xl bg-white/[0.07] p-2.5 text-left transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300'>
+                    <span className='text-cyan-300 transition-transform group-hover:-translate-y-0.5'>
+                      <Icon />
+                    </span>
+                    <span className='text-xs font-semibold leading-tight text-white'>{name}</span>
+                    <span className='text-[10.5px] leading-tight text-white/60'>{what}</span>
+                    <kbd aria-hidden='true' className='absolute right-2 top-2 hidden rounded border border-white/20 px-1 font-sans text-[10px] text-white/50 lg:block'>
+                      {i + 1}
+                    </kbd>
                   </button>
                 </li>
               ))}
             </ul>
+            <Switch on={s.lighting === 'on'} label='Lights' onClick={() => act('setLighting', s.lighting === 'on' ? 'off' : 'on')} />
+            <Switch on={s.environment === 'day'} label={s.environment === 'day' ? 'Daytime' : 'Night'} onClick={() => act('setEnvironment', s.environment === 'day' ? 'night' : 'day')} />
+            <Switch on={s.centre === 'projects'} label='Projects on the centre monitor' onClick={() => act('setCentre', s.centre === 'projects' ? 'journey' : 'projects')} />
             <p className='px-3 pb-1 text-[10px] leading-snug text-white/45'>
               Room model:{' '}
               <a className='underline' href='https://sketchfab.com/3d-models/low-poly-isometric-room-56cf7d5811304608b5e6d724195c6ccd' target='_blank' rel='noopener noreferrer'>

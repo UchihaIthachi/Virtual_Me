@@ -71,6 +71,16 @@ export const Back = Glyph('M19 12H5M11 6l-6 6 6 6')
 export const Forward = Glyph('M5 12h14M13 6l6 6-6 6')
 export const Reload = Glyph('M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7')
 export const Outside = Glyph('M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5')
+// for the room's own panel and tour
+export const Monitor = Glyph('M3 5h18v11H3zM9 20h6M12 16v4')
+export const BookMark = Glyph('M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11')
+export const Chip = Glyph('M8 8h8v8H8zM5 5h14v14H5zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3')
+export const Pen = Glyph('M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3')
+export const Folder = Glyph('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z')
+export const Pulse = Glyph('M3 12h4l3-7 4 14 3-7h4')
+export const Play = Glyph('M8 5l11 7-11 7z')
+export const Cross = Glyph('M6 6l12 12M18 6 6 18')
+
 /** the start button: the owner's initials */
 export const StartMark = () => (
   <span aria-hidden='true' className='flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white text-[11px] font-extrabold tracking-tight text-slate-900'>

@@ -93,27 +93,30 @@ const Book = ({ book, slot, on, open, leaf, busy }) => {
   const { gl, camera, size } = useThree();
   const root = useRef();
   const spine = useRef();
+  const spineBoard = useRef();
   const front = useRef();
   const left = useRef();
   const right = useRef();
   const inner = useRef();
+  const whole = useRef(); // the book's parts, drawn while it is in use
+  const solid = useRef(); // one plain block, drawn while nobody is at the shelf
   const [over, setOver] = useState(false);
   const [near, setNear] = useState(false); // it has been taken out, so its pages are needed
 
   // --- how it looks -------------------------------------------------------------------
+  // One plain material for the boards and one picture each for the spine and the front: a box with
+  // a different material on every side is drawn six times, and seven books of those cost more than the room.
   const skin = useMemo(() => {
     const cloth = (map) => new THREE.MeshStandardMaterial({ map, color: "#7d7d7d", roughness: 0.62, metalness: 0.05, emissive: "#ffffff", emissiveMap: map, emissiveIntensity: 0.12 });
     const s = cloth(texture(paintSpine(book), gl));
     const f = cloth(texture(paintCover(book), gl));
-    const b = cloth(texture(paintCover(book, true, 256), gl));
     const plain = new THREE.MeshStandardMaterial({ color: book.kind === "manga" ? "#111111" : book.cover, roughness: 0.7 });
     const block = new THREE.MeshBasicMaterial({ color: book.kind === "blueprint" ? "#123f80" : "#e9e0cd", toneMapped: false, fog: false });
-    // box sides: +x, -x, +y, -y, +z, -z
-    return { s, f, b, plain, block, front: [plain, plain, plain, plain, f, plain], back: [plain, plain, plain, plain, plain, b], spine: [plain, plain, plain, plain, s, plain] };
+    return { s, f, plain, block };
   }, [book, gl]);
   useEffect(
     () => () => {
-      [skin.s, skin.f, skin.b].forEach((m) => {
+      [skin.s, skin.f].forEach((m) => {
         m.map.dispose();
         m.dispose();
       });
@@ -192,6 +195,10 @@ const Book = ({ book, slot, on, open, leaf, busy }) => {
       m.map = texture(paintPage(book, what, isLeft, folio, size.height * gl.getPixelRatio() > 1100 ? 1500 : 1200), gl);
       m.needsUpdate = true;
     }
+    // from across the room a book is a block with a spine: 2 draws in place of 7
+    const far = !on && !open && !grab.current && Math.abs(g.position.z - home.z) < 0.01;
+    whole.current.visible = !far;
+    solid.current.visible = far;
     seen.current = open ? seen.current + dt : 0;
     const arrived = open && seen.current > 0.45;
 
@@ -271,6 +278,8 @@ const Book = ({ book, slot, on, open, leaf, busy }) => {
     const flat = Math.min(1, sum);
     spine.current.rotation.y = (-Math.PI / 2) * (1 - flat);
     spine.current.position.z = (-t / 2 + COVER / 2) * flat;
+    spineBoard.current.rotation.y = spine.current.rotation.y;
+    spineBoard.current.position.z = spine.current.position.z;
     // the paper still to read on the right, the paper already read on the left
     const r = Math.max(0.0001, R(resting));
     const l = Math.max(0.0001, L(done));
@@ -288,7 +297,7 @@ const Book = ({ book, slot, on, open, leaf, busy }) => {
     // light: in the hands it is well lit, on the shelf it follows the room
     const dim = place.state.lighting === "on" ? 0.04 : 0.02;
     const want = open || grab.current ? 0.32 : over && on ? 0.22 : dim;
-    [skin.s, skin.f, skin.b].forEach((m) => (m.emissiveIntensity = damp(m.emissiveIntensity, want, 6, dt)));
+    [skin.s, skin.f].forEach((m) => (m.emissiveIntensity = damp(m.emissiveIntensity, want, 6, dt)));
     skin.block.color.set(book.kind === "blueprint" ? "#123f80" : "#e9e0cd").multiplyScalar(open || grab.current ? 1 : place.state.lighting === "on" ? 0.8 : 0.22);
   });
 
@@ -379,26 +388,37 @@ const Book = ({ book, slot, on, open, leaf, busy }) => {
       onPointerDown={on ? (open ? (leaf ? turn : undefined) : hold) : undefined}
     >
       <group ref={inner}>
-        {/* front cover, hinged at the spine */}
-        <group ref={front} position={[0, 0, t / 2]}>
-          <mesh position={[w / 2, 0, -COVER / 2]} material={skin.front}>
-            <boxGeometry args={[w, h, COVER]} />
-          </mesh>
-        </group>
-        <mesh position={[w / 2, 0, -t / 2 + COVER / 2]} material={skin.back}>
-          <boxGeometry args={[w, h, COVER]} />
+        <mesh ref={solid} position={[w / 2, 0, 0]} material={skin.plain} visible={false}>
+          <boxGeometry args={[w, h, t]} />
         </mesh>
         <group ref={spine}>
-          <mesh position={[0, 0, 0]} rotation-y={0} material={skin.spine}>
-            <boxGeometry args={[t, h, COVER]} />
+          <mesh position={[0, 0, COVER / 2 + 0.0015]} material={skin.s}>
+            <planeGeometry args={[t, h]} />
           </mesh>
         </group>
-        <mesh ref={right} position={[w * 0.485, 0, 0]} material={skin.block}>
-          <boxGeometry args={[w * 0.965, h * 0.96, 1]} />
-        </mesh>
-        <mesh ref={left} position={[-w * 0.485, 0, 0]} material={skin.block}>
-          <boxGeometry args={[w * 0.965, h * 0.96, 1]} />
-        </mesh>
+        <group ref={whole}>
+          {/* front cover, hinged at the spine */}
+          <group ref={front} position={[0, 0, t / 2]}>
+            <mesh position={[w / 2, 0, -COVER / 2]} material={skin.plain}>
+              <boxGeometry args={[w, h, COVER]} />
+            </mesh>
+            <mesh position={[w / 2, 0, 0.0015]} material={skin.f}>
+              <planeGeometry args={[w, h]} />
+            </mesh>
+          </group>
+          <mesh position={[w / 2, 0, -t / 2 + COVER / 2]} material={skin.plain}>
+            <boxGeometry args={[w, h, COVER]} />
+          </mesh>
+          <mesh ref={spineBoard} material={skin.plain}>
+            <boxGeometry args={[t, h, COVER]} />
+          </mesh>
+          <mesh ref={right} position={[w * 0.485, 0, 0]} material={skin.block}>
+            <boxGeometry args={[w * 0.965, h * 0.96, 1]} />
+          </mesh>
+          <mesh ref={left} position={[-w * 0.485, 0, 0]} material={skin.block}>
+            <boxGeometry args={[w * 0.965, h * 0.96, 1]} />
+          </mesh>
+        </group>
         {pages?.map((p, i) => (
           <group key={i} ref={(g) => (p.group = g)} visible={false}>
             <mesh geometry={p.front} material={p.a} visible={i > 0} />

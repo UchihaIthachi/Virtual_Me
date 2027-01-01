@@ -7,6 +7,7 @@
 // value again before anything changes. Anything else is refused.
 
 import { bookById, PARTS, sheetsOf } from './books.js'
+import { TOUR } from './tour.js'
 
 export const ACTIONS = Object.freeze({
   setLighting: ['on', 'off'],
@@ -20,7 +21,7 @@ export const ACTIONS = Object.freeze({
 export const GLIDE_IN = 1.7
 export const GLIDE_OUT = 2.4
 // everything a visitor can be close to; opening one leaves the others
-const AWAY = { board: false, desk: null, deskUrl: null, shelf: false, book: null, leaf: 0, pc: false }
+const AWAY = { tour: null, board: false, desk: null, deskUrl: null, shelf: false, book: null, leaf: 0, pc: false }
 
 const KEY = 'vm.place'
 const readStart = () => {
@@ -53,6 +54,7 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
     pen: 8, // line width on the board, in its own pixels
     tool: 'pen', // pen | eraser
     wipe: 0, // goes up each time the board is cleared
+    tour: null, // the stop of the guided tour the visitor is at (lib/tour.js), or null
     shelf: false, // the camera is at the bookshelf
     book: null, // the book that is open in the visitor's hands (lib/books.js)
     leaf: 0, // how many of its sheets are turned (0 = still closed)
@@ -107,7 +109,7 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
     if (state.busy || state.place === to) return false
     holding = false
     ready = false
-    if (state.board || state.desk || state.shelf || state.pc) set(AWAY)
+    if (state.board || state.desk || state.shelf || state.pc || state.tour !== null) set(AWAY)
     const quick = calm()
     remember(to)
     if (to === 'studio') {
@@ -164,6 +166,12 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
     desk: {
       open: (which, url = null) => state.place === 'room' && !state.busy && ['centre', 'portrait', 'wall'].includes(which) && set({ ...AWAY, desk: which, deskUrl: url }),
       close: () => set({ desk: null, deskUrl: null }),
+    },
+    // the guided tour: the camera visits each thing in turn
+    tour: {
+      start: () => state.place === 'room' && !state.busy && set({ ...AWAY, tour: 0 }),
+      go: (n) => state.tour !== null && set({ tour: Math.min(TOUR.length - 1, Math.max(0, Math.round(n) || 0)) }),
+      stop: () => set({ tour: null }),
     },
     // the bookshelf: pick a book, turn its pages, put it back
     shelf: {

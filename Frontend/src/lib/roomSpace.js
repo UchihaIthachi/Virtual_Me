@@ -32,7 +32,9 @@ export const ROOM_VIEW = (() => {
 })()
 
 /** the cut-away camera's angle around the room, for limiting how far the view can be nudged */
-export const ROOM_AZIMUTH = Math.atan2(ROOM_VIEW[0] - ROOM_VIEW[3], ROOM_VIEW[2] - ROOM_VIEW[5])
+// (counted from 0 to 2π, the way the camera controls count it: as a negative angle the limits
+//  lay a full turn away from the camera, and the first nudge threw the view to the nearest limit)
+export const ROOM_AZIMUTH = (Math.atan2(ROOM_VIEW[0] - ROOM_VIEW[3], ROOM_VIEW[2] - ROOM_VIEW[5]) + Math.PI * 2) % (Math.PI * 2)
 
 /** how far the world moves for one model unit toward the right of the picture: used to slide the
  *  room left on wide screens, clear of the control panel */
@@ -52,6 +54,9 @@ export const SHELF_VIEW = [...toWorld([SHELF.at[0], SHELF.at[1] + 0.1, SHELF.at[
 /** the glass side of the PC */
 export const PC = { at: [-3.195, 2.255, -2.86], w: 1.75, h: 1.75 }
 export const PC_VIEW = [...toWorld([PC.at[0] + 0.25, PC.at[1] + 0.15, PC.at[2] + 3]), ...toWorld(PC.at)]
+
+/** where the hologram stands, for the tour's last stop */
+export const HOLO_AT = toWorld([FEET[0], 1.75, FEET[2]])
 
 /** the three screens on the desk wall (they face +x in the model), and a close view of each */
 export const SCREENS = { centre: [-3.775, 2.47, -1.13], portrait: [-4.05, 2.62, 0.62], wall: [-4.05, 3.95, -1.13] }
