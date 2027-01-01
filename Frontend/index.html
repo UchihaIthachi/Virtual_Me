@@ -2,13 +2,60 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="favicon" href="/favicon.ico" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <title>Harshana's 3D assistant</title>
-    <meta name="description" content="Harshana Fernando's talking 3D personal assistant. Ask about his work in trading systems, backend and open source, or his life off the clock." />
+    <title>Harshana Fernando · Virtual Me: talk to my 3D assistant and explore my room</title>
+    <meta name="description" content="Harshana Fernando's interactive 3D site. Talk to a 3D assistant about his work in trading systems, backend and open source, then explore his room: working computers, books to read and a guided tour." />
+    <meta name="author" content="Harshana Fernando" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://virtual-harshana.netlify.app/" />
+    <meta name="theme-color" content="#07090e" />
+
+    <!-- How a shared link looks on LinkedIn, WhatsApp, Slack and X -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Harshana Fernando · Virtual Me" />
+    <meta property="og:title" content="Harshana Fernando · Virtual Me" />
+    <meta property="og:description" content="Talk to my 3D assistant and explore my room: working computers, books to read and a guided tour." />
+    <meta property="og:url" content="https://virtual-harshana.netlify.app/" />
+    <meta property="og:image" content="https://virtual-harshana.netlify.app/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A 3D room with a desk, three monitors, a bookshelf and a bed" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Harshana Fernando · Virtual Me" />
+    <meta name="twitter:description" content="Talk to my 3D assistant and explore my room: working computers, books to read and a guided tour." />
+    <meta name="twitter:image" content="https://virtual-harshana.netlify.app/og.jpg" />
+
+    <!-- Tells search engines whose site this is and which other sites are the same person -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://virtual-harshana.netlify.app/#site",
+            "url": "https://virtual-harshana.netlify.app/",
+            "name": "Harshana Fernando · Virtual Me",
+            "description": "An interactive 3D site: a talking 3D assistant and a room to explore.",
+            "inLanguage": "en",
+            "author": { "@id": "https://harshanalf.netlify.app/#person" }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://harshanalf.netlify.app/#person",
+            "name": "Harshana Fernando",
+            "alternateName": ["Harshana Lakshara Fernando", "Lakshara Fernando"],
+            "jobTitle": "Software Engineer, Trading Systems",
+            "url": "https://harshanalf.netlify.app/",
+            "address": { "@type": "PostalAddress", "addressLocality": "Colombo", "addressCountry": "LK" },
+            "sameAs": ["https://harshanalf.netlify.app/", "https://github.com/UchihaIthachi", "https://www.linkedin.com/in/harshana-lakshara/"]
+          }
+        ]
+      }
+    </script>
     <style>
       /* First loading cover: plain HTML so it shows before any script has arrived. App.jsx (FirstLoad)
          fills the bar as the 3D files come in and takes the cover away. */
@@ -36,7 +83,42 @@
         <button type="button" id="boot-skip">Start chatting now</button>
       </div>
     </div>
-    <div id="root"></div>
+    <!-- What search engines and people without JavaScript read: the same as the app shows.
+         Visitors never see it. It lies under the loading cover (#boot), pinned so it can't scroll
+         or peek out, and the app replaces it when it starts. With JavaScript off there is no app,
+         so the cover is taken away and this becomes the page (see the noscript block below). -->
+    <div id="root">
+      <main id="plain" style="position: fixed; inset: 0; overflow: hidden; max-width: 640px; margin: 0 auto; padding: 32px 20px; color: #e2e8f0; font-family: system-ui, sans-serif; line-height: 1.6">
+        <h1>Harshana Fernando: Virtual Me</h1>
+        <p>I am a Software Engineer working on trading systems in Colombo, Sri Lanka. This is my interactive 3D site.</p>
+        <h2>Talk to my 3D assistant</h2>
+        <p>Ask about my work in trading systems, backend engineering and open source, or about my life off the clock. It answers by voice and text.</p>
+        <h2>Explore my room</h2>
+        <ul>
+          <li>Three working computers with my resume, projects, a terminal and a browser</li>
+          <li>A bookshelf with seven books to read: my story, experience, open source work, projects, skills, learning and hobbies</li>
+          <li>A look inside the PC, where each part stands for tools I work with</li>
+          <li>A whiteboard to draw on, and a guided tour of it all</li>
+        </ul>
+        <h2>More about me</h2>
+        <ul>
+          <li><a href="https://harshanalf.netlify.app/portfolio">Portfolio</a></li>
+          <li><a href="https://harshanalf.netlify.app/open-source">Open source contributions</a></li>
+          <li><a href="https://harshanalf.netlify.app/resume">Resume</a></li>
+          <li><a href="https://github.com/UchihaIthachi">GitHub</a></li>
+          <li><a href="https://www.linkedin.com/in/harshana-lakshara/">LinkedIn</a></li>
+        </ul>
+      </main>
+    </div>
+    <noscript>
+      <style>
+        #boot { display: none !important; }
+        #plain { position: static !important; overflow: visible !important; padding-bottom: 80px !important; }
+        html, body { overflow: auto !important; height: auto !important; }
+        #plain a { color: #67e8f9; }
+      </style>
+    </noscript>
+    <noscript><p style="position: fixed; inset-inline: 0; bottom: 0; z-index: 3000; margin: 0; padding: 12px; background: #fff; color: #111; text-align: center; font-family: system-ui, sans-serif">This site needs JavaScript for the 3D assistant and room. My portfolio works without it: <a href="https://harshanalf.netlify.app/portfolio">harshanalf.netlify.app</a></p></noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
