@@ -736,7 +736,13 @@ export const Desk = ({ s }) => {
   const quick = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
   // the windows, last one on top
-  const [wins, setWins] = useState(() => kept[which] || (START[which] ? [{ ...newWindow(START[which], null, 0), max: true }] : []))
+  const [wins, setWins] = useState(() => {
+    const all = kept[which] || (START[which] ? [{ ...newWindow(START[which], null, 0), max: true }] : [])
+    if (!s.deskUrl) return all
+    // a page was sent here from a book on the shelf
+    const old = all.find((x) => x.id === 'browser')
+    return [...all.filter((x) => x !== old), { ...(old || newWindow('browser', null, all.length)), key: nextKey++, arg: s.deskUrl, min: false }]
+  })
   useEffect(() => {
     kept[which] = wins
   }, [which, wins])

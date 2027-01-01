@@ -8,8 +8,8 @@ import { preloadRoom } from '../lib/preloadRoom'
 import { track } from '../lib/track'
 import { Desk } from './Desk'
 import { PlaceLoader } from './PlaceLoader'
+import { PcTools, ShelfTools } from './ShelfTools'
 
-const SITE = 'https://harshanalf.netlify.app'
 const usePlace = () => useSyncExternalStore(place.subscribe, () => place.state, () => place.state)
 
 const Switch = ({ on, label, onClick }) => (
@@ -90,14 +90,16 @@ export const RoomHud = () => {
     track('vm_action', { label: `Room · ${action} ${value}` })
     place.apply(action, value)
   }
-  const links = [
-    { label: s.centre === 'projects' ? 'Centre monitor: projects' : 'Centre monitor: career as a git log', href: `${SITE}${s.centre === 'projects' ? '/portfolio#projects' : '/journey?mode=dev'}` },
-    { label: 'Portrait monitor: projects', href: `${SITE}/portfolio#projects` },
-    { label: 'Wall monitor: open-source work', href: `${SITE}/open-source` },
-    { label: 'PC tower: GitHub', href: 'https://github.com/UchihaIthachi' },
-    { label: 'Bookshelf: skills', href: `${SITE}/portfolio#skills` },
+  // everything else that can be used in the room, all of it without leaving
+  const things = [
+    ['Bookshelf: take a book', 'Bookshelf', () => place.shelf.open()],
+    ['Inside the PC: what I run on', 'Inside the PC', () => place.pc.open()],
+    ['Tall monitor: files', 'Tall monitor', () => place.desk.open('portrait')],
+    ['Wall monitor: live status', 'Wall monitor', () => place.desk.open('wall')],
   ]
   if (s.board) return <BoardTools s={s} />
+  if (s.shelf) return <ShelfTools s={s} />
+  if (s.pc) return <PcTools s={s} />
   if (s.desk) return <Desk key={s.desk} s={s} />
   return (
     <>
@@ -108,7 +110,7 @@ export const RoomHud = () => {
           onClick={() => setHint(false)}
           className='glass fixed left-1/2 top-20 z-40 max-w-[92vw] -translate-x-1/2 rounded-full px-4 py-2 text-xs font-medium text-white/90'
         >
-          Explore the room: click the screens, or the projector on the desk to step into the studio.
+          Explore the room: use the computers, take a book, look inside the PC, draw on the board.
         </button>
       )}
       <section aria-label='Room controls' className='room-rise glass fixed right-3 top-[120px] z-30 w-60 max-w-[70vw] rounded-2xl p-2 text-white sm:right-6 lg:top-20'>
@@ -158,17 +160,18 @@ export const RoomHud = () => {
               Whiteboard: draw on it
             </button>
             <ul className='flex flex-col'>
-              {links.map((l) => (
-                <li key={l.label}>
-                  <a
-                    href={l.href}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    onClick={() => track('room', { label: l.label, target: l.href })}
-                    className='flex min-h-[36px] items-center rounded-lg px-3 text-xs text-white/75 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300'
+              {things.map(([label, name, go]) => (
+                <li key={name}>
+                  <button
+                    type='button'
+                    onClick={() => {
+                      track('room', { label: name, target: 'room' })
+                      go()
+                    }}
+                    className='flex min-h-[36px] w-full items-center rounded-lg px-3 text-left text-xs text-white/75 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300'
                   >
-                    {l.label} ↗
-                  </a>
+                    {label}
+                  </button>
                 </li>
               ))}
             </ul>

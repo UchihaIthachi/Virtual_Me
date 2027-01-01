@@ -46,6 +46,13 @@ export const ROOM_RIGHT = (() => {
 export const BOARD = { at: [3.85, 4.05, -4.2], w: 2.1, h: 1.6 }
 export const BOARD_VIEW = [...toWorld([BOARD.at[0], BOARD.at[1], BOARD.at[2] + 2.7]), ...toWorld(BOARD.at)]
 
+/** the bookshelf on the window wall: the middle of the row of books, and the space to keep in view */
+export const SHELF = { at: [-2.92, 4.62, -3.78], w: 2.7, h: 1.75 }
+export const SHELF_VIEW = [...toWorld([SHELF.at[0], SHELF.at[1] + 0.1, SHELF.at[2] + 3]), ...toWorld(SHELF.at)]
+/** the glass side of the PC */
+export const PC = { at: [-3.195, 2.255, -2.86], w: 1.75, h: 1.75 }
+export const PC_VIEW = [...toWorld([PC.at[0] + 0.25, PC.at[1] + 0.15, PC.at[2] + 3]), ...toWorld(PC.at)]
+
 /** the three screens on the desk wall (they face +x in the model), and a close view of each */
 export const SCREENS = { centre: [-3.775, 2.47, -1.13], portrait: [-4.05, 2.62, 0.62], wall: [-4.05, 3.95, -1.13] }
 const facing = ([x, y, z], d) => [...toWorld([x + d, y, z]), ...toWorld([x, y, z])]

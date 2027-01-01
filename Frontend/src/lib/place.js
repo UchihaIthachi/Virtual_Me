@@ -6,6 +6,8 @@
 // of a few approved actions (roomCommand), and apply() checks the action and its
 // value again before anything changes. Anything else is refused.
 
+import { bookById, PARTS, sheetsOf } from './books.js'
+
 export const ACTIONS = Object.freeze({
   setLighting: ['on', 'off'],
   setEnvironment: ['day', 'night'],
@@ -17,6 +19,8 @@ export const ACTIONS = Object.freeze({
 /** how long the camera takes to fly into the studio, and to pull back out to the room (seconds) */
 export const GLIDE_IN = 1.7
 export const GLIDE_OUT = 2.4
+// everything a visitor can be close to; opening one leaves the others
+const AWAY = { board: false, desk: null, deskUrl: null, shelf: false, book: null, leaf: 0, pc: false }
 
 const KEY = 'vm.place'
 const readStart = () => {
@@ -49,6 +53,13 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
     pen: 8, // line width on the board, in its own pixels
     tool: 'pen', // pen | eraser
     wipe: 0, // goes up each time the board is cleared
+    shelf: false, // the camera is at the bookshelf
+    book: null, // the book that is open in the visitor's hands (lib/books.js)
+    leaf: 0, // how many of its sheets are turned (0 = still closed)
+    pc: false, // looking into the PC
+    part: 'cpu', // the part of the PC that is explained (lib/books.js)
+    glow: null, // a colour picked for the PC's lights (a hue from 0 to 1), or their own slow drift
+    deskUrl: null, // a page to open on the computer's browser when it starts
     desk: null, // which screen's computer window is open: centre | portrait | wall
   }
   const listeners = new Set()
@@ -96,7 +107,7 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
     if (state.busy || state.place === to) return false
     holding = false
     ready = false
-    if (state.board || state.desk) set({ board: false, desk: null })
+    if (state.board || state.desk || state.shelf || state.pc) set(AWAY)
     const quick = calm()
     remember(to)
     if (to === 'studio') {
@@ -151,12 +162,30 @@ export function createPlace(start = 'studio', { wait = (fn, ms) => setTimeout(fn
     go,
     // the computer: clicking one of the three screens opens its window
     desk: {
-      open: (which) => state.place === 'room' && !state.busy && ['centre', 'portrait', 'wall'].includes(which) && set({ desk: which, board: false }),
-      close: () => set({ desk: null }),
+      open: (which, url = null) => state.place === 'room' && !state.busy && ['centre', 'portrait', 'wall'].includes(which) && set({ ...AWAY, desk: which, deskUrl: url }),
+      close: () => set({ desk: null, deskUrl: null }),
+    },
+    // the bookshelf: pick a book, turn its pages, put it back
+    shelf: {
+      open: () => state.place === 'room' && !state.busy && set({ ...AWAY, shelf: true }),
+      close: () => set({ shelf: false, book: null, leaf: 0 }),
+      pick: (id) => state.shelf && !!bookById(id) && set({ book: id, leaf: 1 }),
+      turn: (leaf) => {
+        const book = bookById(state.book)
+        if (book) set({ leaf: Math.min(sheetsOf(book) - 1, Math.max(1, Math.round(leaf) || 1)) })
+      },
+      back: () => set({ book: null, leaf: 0 }),
+    },
+    // the PC: its parts explain the tools
+    pc: {
+      open: () => state.place === 'room' && !state.busy && set({ ...AWAY, pc: true }),
+      close: () => set({ pc: false }),
+      part: (id) => PARTS.some((p) => p.id === id) && set({ part: id }),
+      glow: (hue) => (hue === null || (hue >= 0 && hue <= 1)) && set({ glow: hue }),
     },
     // the whiteboard is the visitor's own: these are plain controls, not assistant actions
     board: {
-      open: () => state.place === 'room' && !state.busy && set({ board: true, desk: null }),
+      open: () => state.place === 'room' && !state.busy && set({ ...AWAY, board: true }),
       close: () => set({ board: false }),
       ink: (ink) => /^#[0-9a-f]{6}$/i.test(ink) && set({ ink, tool: 'pen' }),
       pen: (pen) => [4, 8, 16].includes(pen) && set({ pen, tool: 'pen' }),

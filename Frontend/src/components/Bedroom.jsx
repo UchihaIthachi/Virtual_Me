@@ -12,17 +12,18 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Component, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import { place } from "../lib/place";
-import { LINKS, PROJECTS } from "../lib/roomData";
-import { BOARD, FEET, S, SCREENS, toWorld, TURN } from "../lib/roomSpace";
+import { PROJECTS } from "../lib/roomData";
+import { PARTS } from "../lib/books";
+import { BOARD, FEET, PC, S, SCREENS, SHELF, toWorld, TURN } from "../lib/roomSpace";
 import { corners, fit, GLASS, lay, screenFor, surface } from "../lib/screenFit";
 import { track } from "../lib/track";
 import { isSpeaking } from "../lib/voice";
 import { C, CODE_CHARS, LOG, MONO, paintEditor, paintTerminal, paintWhiteboard, useCanvasTexture } from "./Room";
+import { Shelf } from "./Shelf";
 
 const DRACO = "/draco/";
 const MODEL = "/models/room.glb";
 useGLTF.preload(MODEL, DRACO);
-const GITHUB = "https://github.com/UchihaIthachi";
 const CYAN = "#39d8ff";
 
 export const usePlace = () => useSyncExternalStore(place.subscribe, () => place.state, () => place.state);
@@ -160,8 +161,8 @@ const Slab = ({ map, w, h, glow, ...rest }) => (
  */
 const Spot = ({ label, href, go, size, dot = [0, 0, 0], labelAt = [0, 0, 0], onOver, children, ...rest }) => {
   const [over, setOver] = useState(false);
-  const { desk, board } = usePlace();
-  const near = !!desk || board; // the camera is close to a screen or the whiteboard: no markers in the way
+  const { desk, board, shelf, pc } = usePlace();
+  const near = !!desk || board || shelf || pc; // the camera is close to a screen or the whiteboard: no markers in the way
   const pulse = useRef();
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(...size)), [size]);
   useEffect(() => () => edges.dispose(), [edges]);
@@ -238,7 +239,7 @@ const Projector = ({ awake }) => {
   const sweep = useRef();
   const all = useRef();
   useFrame((st, dt) => {
-    if (all.current) all.current.visible = !surface.tall; // it stands right in front of the tall monitor
+    if (all.current) all.current.visible = !surface.tall && !place.state.pc; // it stands in front of the tall monitor and the PC
     const t = st.clock.elapsedTime;
     // a thin ring of light climbs the figure, fades, and starts again: the projector "drawing" him
     if (sweep.current) {
@@ -408,12 +409,21 @@ const Model = () => {
       m.material = mats.get(name);
       // the PC's side picture is not drawn: the parts behind the glass are built for real (PcInside)
       if (name === "pcinsidenormal") m.visible = false;
+      // the model's own books make room for the ones that can be read (Shelf.jsx)
+      if (/^Object_5[45]/.test(m.name)) m.visible = false;
       m.castShadow = false;
       m.receiveShadow = false;
     });
     return { copy, mats };
   }, [scene]);
   useEffect(() => () => room.mats.forEach((m) => m.dispose()), [room]);
+  // looking into the PC: the monitor and the bottle beside it are put away, like the other screens
+  const { pc } = usePlace();
+  useEffect(() => {
+    room.copy.traverse((m) => {
+      if (m.isMesh && /^Object_(25|26|33|34)/.test(m.name)) m.visible = !pc;
+    });
+  }, [room, pc]);
   // the studio's reflection map would light the room evenly: keep it faint, fainter with the lights off
   useFrame((_, dt) => {
     const on = place.state.lighting === "on";
@@ -450,7 +460,9 @@ const PcInside = () => {
     glow.current.forEach((m, i) => {
       if (!m) return;
       // a slow drift between cyan and violet, a step apart for each strip
-      hue.setHSL(0.52 + 0.14 * (0.5 + 0.5 * Math.sin(t * 0.35 + i * 0.7)), 0.9, 0.55);
+      // unless the visitor picked a colour
+      const picked = place.state.glow;
+      hue.setHSL(picked ?? 0.52 + 0.14 * (0.5 + 0.5 * Math.sin(t * 0.35 + i * 0.7)), 0.9, 0.55);
       m.material.color.copy(hue).multiplyScalar(power);
     });
   });
@@ -588,12 +600,56 @@ const OnGlass = () => {
   return null;
 };
 
+/** Looking into the PC: each part can be picked, and the picked one is outlined. The words are in ShelfTools.jsx. */
+const PcParts = () => {
+  const { part } = usePlace();
+  const [over, setOver] = useState(null);
+  const lines = useMemo(() => PARTS.map((p) => new THREE.EdgesGeometry(new THREE.BoxGeometry(...p.size))), []);
+  useEffect(() => () => lines.forEach((l) => l.dispose()), [lines]);
+  useEffect(() => () => (document.body.style.cursor = ""), []);
+  const mats = useRef([]);
+  useFrame((st, dt) =>
+    mats.current.forEach((m, i) => {
+      if (m) m.opacity = THREE.MathUtils.damp(m.opacity, PARTS[i].id === part ? 0.8 + 0.2 * Math.sin(st.clock.elapsedTime * 4) : over === i ? 0.7 : 0.14, 10, dt);
+    }),
+  );
+  return (
+    <group position={PC.at}>
+      {PARTS.map((p, i) => (
+        <group key={p.id} position={p.at}>
+          <mesh
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              setOver(i);
+              document.body.style.cursor = "pointer";
+            }}
+            onPointerOut={() => {
+              setOver((v) => (v === i ? null : v));
+              document.body.style.cursor = "";
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              place.pc.part(p.id);
+            }}
+          >
+            <boxGeometry args={p.size} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+          <lineSegments geometry={lines[i]} renderOrder={3}>
+            <lineBasicMaterial ref={(m) => (mats.current[i] = m)} color="#ffffff" transparent opacity={0} depthTest={false} toneMapped={false} fog={false} />
+          </lineSegments>
+        </group>
+      ))}
+    </group>
+  );
+};
+
 const Screens = () => {
-  const { centre, focus, desk: opened } = usePlace();
+  const { centre, focus, desk: opened, pc } = usePlace();
   const size = useThree((st) => st.size);
   const desk = screenFor(opened, size.width, size.height);
   // while one screen's computer is in use, the other two are put away
-  const show = (id) => !desk || desk === id;
+  const show = (id) => !pc && (!desk || desk === id);
   const [terminal, drawTerminal] = useCanvasTexture(640, 362, paintTerminal);
   const [projects] = useCanvasTexture(640, 362, paintProjects);
   const [editor, drawEditor] = useCanvasTexture(352, 640, paintEditor);
@@ -792,6 +848,7 @@ const Scene = () => {
     if (drawn.current < 3 && ++drawn.current === 3) place.ready("room");
   });
   const [awake, setAwake] = useState(false);
+  const s = usePlace();
   return (
     <group rotation-y={TURN}>
       <group scale={S} position={[-FEET[0] * S, -FEET[1] * S, -FEET[2] * S]}>
@@ -804,8 +861,12 @@ const Scene = () => {
         <Projector awake={awake} />
         <Spot label="Enter virtual world" go={() => place.go("studio")} onOver={setAwake} size={[0.9, 1.6, 0.9]} dot={[0.42, -0.68, 0.42]} labelAt={[0, 1.0, 0]} position={[FEET[0], 2.22, FEET[2]]} />
         <Whiteboard />
-        <Spot label="GitHub" href={GITHUB} size={[1.75, 1.75, 0.85]} dot={[0.7, 0.75, 0.45]} labelAt={[0, 1.15, 0]} position={[-3.2, 2.2, -3.18]} />
-        <Spot label="Skills" href={LINKS.skills} size={[2.5, 1.85, 1.0]} dot={[0, -0.8, 0.5]} labelAt={[0, 1.2, 0]} position={[-2.95, 4.35, -3.76]} />
+        {!s.pc && <Spot label="Look inside the PC" go={() => place.pc.open()} size={[1.75, 1.75, 0.85]} dot={[0.7, 0.75, 0.45]} labelAt={[0, 1.15, 0]} position={[-3.2, 2.2, -3.18]} />}
+        {s.pc && <PcParts />}
+        <Shelf state={s} />
+        {!s.shelf && <Spot label="Take a book" go={() => place.shelf.open()} size={[2.5, 1.35, 1.0]} dot={[1.1, 0.5, 0.5]} labelAt={[0, 0.95, 0]} position={[SHELF.at[0], 4.75, -3.72]} />}
+        <Spot label={s.lighting === "on" ? "Turn the lights off" : "Turn the lights on"} go={() => place.apply("setLighting", s.lighting === "on" ? "off" : "on")} size={[0.75, 0.85, 0.75]} dot={[0.3, 0.38, 0.38]} labelAt={[0, 0.7, 0]} position={[0.245, 1.36, -3.31]} />
+        <Spot label={s.environment === "day" ? "Make it night" : "Make it day"} go={() => place.apply("setEnvironment", s.environment === "day" ? "night" : "day")} size={[2.1, 2.2, 0.3]} dot={[0.95, 1.0, 0.15]} labelAt={[0, 1.3, 0.1]} position={[1.35, 4.0, -4.2]} />
       </group>
     </group>
   );
