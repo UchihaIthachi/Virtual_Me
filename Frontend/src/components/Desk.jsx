@@ -737,7 +737,9 @@ export const Desk = ({ s }) => {
 
   // the windows, last one on top
   const [wins, setWins] = useState(() => {
-    const all = kept[which] || (START[which] ? [{ ...newWindow(START[which], null, 0), max: true }] : [])
+    // what the monitor's own picture shows (lib/deskPaint.js) is what it starts with
+    const first = which === 'centre' && s.centre === 'projects' ? 'projects' : START[which]
+    const all = kept[which] || (first ? [{ ...newWindow(first, null, 0), max: true }] : [])
     if (!s.deskUrl) return all
     // a page was sent here from a book on the shelf
     const old = all.find((x) => x.id === 'browser')

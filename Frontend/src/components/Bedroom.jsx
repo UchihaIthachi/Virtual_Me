@@ -14,12 +14,13 @@ import * as THREE from "three";
 import { place } from "../lib/place";
 import { PROJECTS } from "../lib/roomData";
 import { PARTS } from "../lib/books";
+import { paintDesktop } from "../lib/deskPaint";
 import { TOUR } from "../lib/tour";
 import { BOARD, FEET, PC, S, SCREENS, SHELF, toWorld, TURN } from "../lib/roomSpace";
 import { corners, fit, GLASS, lay, screenFor, surface } from "../lib/screenFit";
 import { track } from "../lib/track";
 import { isSpeaking } from "../lib/voice";
-import { C, CODE_CHARS, LOG, MONO, paintEditor, paintTerminal, paintWhiteboard, useCanvasTexture } from "./Room";
+import { C, LOG, MONO, paintWhiteboard, useCanvasTexture } from "./Room";
 import { Shelf } from "./Shelf";
 
 const DRACO = "/draco/";
@@ -32,48 +33,6 @@ export const usePlace = () => useSyncExternalStore(place.subscribe, () => place.
 // --- what is on the screens --------------------------------------------------
 
 // The same merged work as the terminal's log, as a list (project: change).
-function paintPulls(ctx, w, h) {
-  ctx.fillStyle = "#060912";
-  ctx.fillRect(0, 0, w, h);
-  ctx.textBaseline = "middle";
-  ctx.font = MONO;
-  ctx.fillStyle = C.green;
-  ctx.fillText("merged pull requests", 20, 30);
-  ctx.fillStyle = C.dim;
-  ctx.fillText("open source", w - 170, 30);
-  const rows = LOG.filter(([, , msg]) => msg);
-  rows.forEach(([, , msg], i) => {
-    const [project, change] = msg.split(": ");
-    const y = 78 + i * 38;
-    ctx.fillStyle = C.violet;
-    ctx.beginPath();
-    ctx.arc(30, y, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = C.blue;
-    ctx.fillText(project, 52, y);
-    ctx.fillStyle = C.text;
-    ctx.fillText(change, 200, y);
-  });
-}
-
-function paintProjects(ctx, w, h) {
-  ctx.fillStyle = "#060912";
-  ctx.fillRect(0, 0, w, h);
-  ctx.textBaseline = "middle";
-  ctx.font = MONO;
-  ctx.fillStyle = C.green;
-  ctx.fillText("~/projects $", 16, 30);
-  ctx.fillStyle = C.text;
-  ctx.fillText("ls", 190, 30);
-  PROJECTS.forEach((name, i) => {
-    const y = 74 + i * 36;
-    ctx.fillStyle = C.amber;
-    ctx.fillText(String(i + 1).padStart(2, "0"), 16, y);
-    ctx.fillStyle = C.text;
-    ctx.fillText(name, 62, y);
-  });
-}
-
 // The motherboard behind the PC's glass: a dark board with slots, sockets and faint tracks.
 function paintMainboard(ctx, w, h) {
   ctx.fillStyle = "#0b1018";
@@ -708,44 +667,45 @@ const WallClock = () => {
 };
 
 const Screens = () => {
-  const { centre, focus, desk: opened, pc } = usePlace();
+  const { centre, focus, pc, environment } = usePlace();
   const size = useThree((st) => st.size);
-  const desk = screenFor(opened, size.width, size.height);
-  // while one screen's computer is in use, the other two are put away
-  const show = (id) => !pc && (!desk || desk === id);
-  const [terminal, drawTerminal] = useCanvasTexture(640, 362, paintTerminal);
-  const [projects] = useCanvasTexture(640, 362, paintProjects);
-  const [editor, drawEditor] = useCanvasTexture(352, 640, paintEditor);
-  const [pulls] = useCanvasTexture(736, 320, paintPulls);
-  const last = useRef({ typed: -1, blink: -1 });
-  useFrame((st) => {
-    const t = st.clock.elapsedTime;
-    // the editor types its function, rests, then starts again
-    const loop = CODE_CHARS / 14 + 3;
-    const typed = Math.min(CODE_CHARS, Math.floor((t % loop) * 14));
-    if (typed !== last.current.typed) {
-      last.current.typed = typed;
-      drawEditor(typed);
-    }
-    const blink = Math.floor(t * 2) % 2;
-    if (blink !== last.current.blink) {
-      last.current.blink = blink;
-      drawTerminal(blink);
+  // The monitors stay where they are while one of them is used; only a look inside the PC puts them away.
+  const show = () => !pc;
+  // Each shows the desktop it opens, at the size it has when it is used (lib/deskPaint.js)
+  const paint = (c, w, h, st) => st && paintDesktop(c, w, h, st);
+  const [mid, drawMid] = useCanvasTexture(1024, 579, paint);
+  const [tall, drawTall] = useCanvasTexture(480, 870, paint);
+  const [wide, drawWide] = useCanvasTexture(1104, 480, paint);
+  const minute = useRef(-1);
+  const draw = () => {
+    const night = environment === "night";
+    const px = (id) => fit(id, size.width, size.height, 40).w;
+    drawMid({ px: px("centre"), night, opened: centre === "projects" ? "projects" : null });
+    drawTall({ px: px("portrait"), night, opened: "files" });
+    drawWide({ px: px("wall"), night, opened: "status" });
+  };
+  useEffect(draw, [centre, environment, size.width, size.height]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame(() => {
+    // their clocks keep the time
+    const now = Math.floor(Date.now() / 60000);
+    if (now !== minute.current) {
+      minute.current = now;
+      draw();
     }
   });
   return (
     <>
       {/* centre monitor: the model's own screen, with our picture just in front of it. Clicking opens the desktop. */}
-      <Spot visible={show("centre")} label="Open the desktop" go={() => place.desk.open("centre")} size={[0.3, 1.45, 2.5]} dot={[0.2, 0.62, 1.12]} labelAt={[0.3, 1.0, 0]} position={[-3.775, 2.47, -1.13]}>
-        <Face map={centre === "projects" ? projects : terminal} w={GLASS.centre.w} h={GLASS.centre.h} glow={focus === "centre"} />
+      <Spot visible={show()} label="Open the desktop" go={() => place.desk.open("centre")} size={[0.3, 1.45, 2.5]} dot={[0.2, 0.62, 1.12]} labelAt={[0.3, 1.0, 0]} position={[-3.775, 2.47, -1.13]}>
+        <Face map={mid} w={GLASS.centre.w} h={GLASS.centre.h} glow={focus === "centre"} />
       </Spot>
       {/* portrait monitor on the wall beside it: the projects */}
-      <Spot visible={show("portrait")} label="Open the files" go={() => place.desk.open("portrait")} size={[0.3, 1.6, 0.95]} dot={[0.2, 0.72, 0.4]} labelAt={[0.3, 1.05, 0]} position={[-4.05, 2.62, 0.62]}>
-        <Slab map={editor} w={GLASS.portrait.w} h={GLASS.portrait.h} />
+      <Spot visible={show()} label="Open the files" go={() => place.desk.open("portrait")} size={[0.3, 1.6, 0.95]} dot={[0.2, 0.72, 0.4]} labelAt={[0.3, 1.05, 0]} position={[-4.05, 2.62, 0.62]}>
+        <Slab map={tall} w={GLASS.portrait.w} h={GLASS.portrait.h} />
       </Spot>
       {/* wide monitor mounted above: the status monitor */}
-      <Spot visible={show("wall")} label="Open the monitor" go={() => place.desk.open("wall")} size={[0.3, 1.15, 2.5]} dot={[0.2, 0.5, 1.12]} labelAt={[0.3, 0.85, 0]} position={[-4.05, 3.95, -1.13]}>
-        <Slab map={pulls} w={GLASS.wall.w} h={GLASS.wall.h} glow={focus === "wall"} />
+      <Spot visible={show()} label="Open the monitor" go={() => place.desk.open("wall")} size={[0.3, 1.15, 2.5]} dot={[0.2, 0.5, 1.12]} labelAt={[0.3, 0.85, 0]} position={[-4.05, 3.95, -1.13]}>
+        <Slab map={wide} w={GLASS.wall.w} h={GLASS.wall.h} glow={focus === "wall"} />
       </Spot>
     </>
   );
