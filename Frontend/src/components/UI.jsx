@@ -10,6 +10,8 @@ import { StagePanel } from './stage/StagePanel'
 import { track } from '../lib/track'
 import { place } from '../lib/place'
 import { preloadRoom } from '../lib/preloadRoom'
+import { forgetVoice, isCached, listen as listenLocal, localVoiceSupported, prepare as prepareVoice, savedVoice, voiceFor, voiceReady } from '../lib/localVoice'
+import VoiceSetup from './VoiceSetup'
 import { disableHandsFree, enableHandsFree, handsFreeSupported, setHandsFreeActive } from '../lib/handsfree'
 
 const LINKS = [
@@ -224,15 +226,90 @@ export const UI = ({ hidden }) => {
     setTimeout(() => say({ ...(a.locked ? lockedLine(a.id, persona) : a.m), source: 'button' }, { record: false }), 30)
   }
 
-  // voice input (Chrome, Edge, Safari)
+  // on-device voice (lib/localVoice.js): opt-in, asked for in VoiceSetup
+  // state: 'off' | 'asking' | 'loading' | 'ready' | 'failed'; `open` is whether the question card is showing
+  const canLocal = useMemo(() => localVoiceSupported(), [])
+  const [lv, setLv] = useState(() => ({ state: 'off', open: false, lang: savedVoice() || 'en', cached: false, progress: null, error: '' }))
+  const lvRef = useRef(lv)
+  lvRef.current = lv
+  const stopLocal = useRef(null)
+  const pendingMic = useRef(false) // the visitor tapped the mic and is waiting for the model
+  useEffect(() => {
+    let live = true
+    isCached(lv.lang).then((cached) => live && setLv((s) => ({ ...s, cached })))
+    return () => {
+      live = false
+    }
+  }, [lv.lang])
+  const hearLocal = () => {
+    setListening(true)
+    stopLocal.current = listenLocal({
+      onText: (t) => {
+        if (input.current) input.current.value = t
+      },
+      onDone: (t) => {
+        stopLocal.current = null
+        setListening(false)
+        if (t) send(t, 'voice')
+        else if (input.current) input.current.value = ''
+      },
+      onError: (err) => {
+        stopLocal.current = null
+        setListening(false)
+        track('vm_error', { label: `On-device mic: ${String(err?.name || err?.message || err).slice(0, 60)}` })
+      },
+    })
+  }
+  const hearLocalRef = useRef(hearLocal)
+  hearLocalRef.current = hearLocal
+  const turnOnLocal = useCallback(async (lang, thenListen) => {
+    if (lvRef.current.state === 'loading') return
+    pendingMic.current = !!thenListen
+    setLv((s) => ({ ...s, state: 'loading', lang, progress: null, error: '' }))
+    try {
+      await prepareVoice(lang, (progress) => setLv((s) => ({ ...s, progress })))
+      setLv((s) => ({ ...s, state: 'ready', cached: true, progress: null }))
+      track('vm_voice', { label: `On-device voice on (${lang})` })
+      if (pendingMic.current) {
+        pendingMic.current = false
+        setLv((s) => ({ ...s, open: false }))
+        hearLocalRef.current()
+      }
+    } catch (err) {
+      pendingMic.current = false
+      const error = String(err?.message || err).slice(0, 80)
+      setLv((s) => ({ ...s, state: 'failed', open: true, progress: null, error }))
+      track('vm_error', { label: `On-device voice: ${error.slice(0, 60)}` })
+    }
+  }, [])
+  const removeLocal = useCallback(async () => {
+    stopLocal.current?.()
+    await forgetVoice()
+    setLv((s) => ({ ...s, state: 'off', open: false, cached: false }))
+    track('vm_voice', { label: 'On-device voice removed' })
+  }, [])
+
+  // voice input: on the device when the visitor turned that on, else the browser's own (Chrome, Edge, Safari)
   const listen = () => {
-    if (!Recognition) return
+    if (!Recognition && !canLocal) return
     if (busy) stop() // tap the mic while it talks: it stops and listens (barge-in)
     if (listening) {
-      recRef.current?.stop()
+      if (stopLocal.current) stopLocal.current()
+      else recRef.current?.stop()
       return
     }
     unlockSpeech()
+    if (canLocal && lv.state === 'ready') {
+      track('vm_voice', { label: 'Mic used (on device)' })
+      return hearLocal()
+    }
+    if (canLocal && lv.state === 'loading') {
+      pendingMic.current = true // it starts listening as soon as the model is in
+      return setLv((s) => ({ ...s, open: true }))
+    }
+    // said yes in an earlier visit: the model is in the cache, so just bring it back (a second or two)
+    if (canLocal && lv.state === 'off' && lv.cached && savedVoice()) return turnOnLocal(lv.lang, true)
+    if (!Recognition) return setLv((s) => ({ ...s, state: s.state === 'failed' ? 'failed' : 'asking', open: true }))
     track('vm_voice', { label: 'Mic used' })
     const rec = new Recognition()
     rec.lang = 'en-US'
@@ -584,6 +661,31 @@ export const UI = ({ hidden }) => {
                 </span>
               </button>
             )}
+            {canLocal && (
+              <button
+                onClick={() => setLv((x) => ({ ...x, state: x.state === 'off' ? 'asking' : x.state, open: true }))}
+                className='mt-2 flex w-full items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-left text-sm transition hover:bg-white/10'
+                title='Turn speech into text on this device instead of a server. One download, then it stays.'
+              >
+                <span className='flex flex-col'>
+                  <span>Voice input on this device <span className='text-[10px] uppercase tracking-wider text-emerald-300/80'>new</span></span>
+                  <span className='text-[11px] text-white/50'>
+                    {lv.state === 'ready'
+                      ? `On: ${voiceFor(lv.lang).name}. Nothing you say leaves this device`
+                      : lv.state === 'loading'
+                        ? lv.progress?.step === 'download' && lv.progress.total
+                          ? `Downloading ${Math.round((100 * lv.progress.got) / lv.progress.total)}%`
+                          : 'Starting…'
+                        : lv.state === 'failed'
+                          ? "Couldn't start here"
+                          : `Private, works in any browser, English / Sinhala / Tamil. About ${voiceFor(lv.lang).mb} MB once`}
+                  </span>
+                </span>
+                <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${lv.state === 'ready' ? 'bg-emerald-400' : lv.state === 'loading' ? 'bg-amber-400/70' : 'bg-white/20'}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${lv.state === 'ready' ? 'left-[18px]' : 'left-0.5'}`} />
+                </span>
+              </button>
+            )}
             <p className='mb-1.5 mt-4 text-[11px] font-semibold uppercase tracking-widest text-white/50'>Camera</p>
             <div className='grid grid-cols-3 gap-1'>
               {VIEWS.map((v) => (
@@ -753,7 +855,7 @@ export const UI = ({ hidden }) => {
           <div
             className={`${glass} glass-edge pointer-events-auto flex items-center gap-1.5 p-1.5 transition focus-within:shadow-[0_0_0_6px_rgba(255,255,255,0.06),0_24px_60px_-24px_rgba(0,0,0,0.85)] ${compact ? 'rounded-2xl' : 'rounded-[22px] p-2'}`}
           >
-            {Recognition && (
+            {(Recognition || canLocal) && (
               <button
                 onClick={listen}
                 aria-label={listening ? 'Stop listening' : 'Speak your question'}
@@ -767,7 +869,7 @@ export const UI = ({ hidden }) => {
             <input
               ref={input}
               className={`w-full min-w-0 bg-transparent px-2 text-white outline-none placeholder:text-white/45 ${compact ? 'h-10 text-[15px]' : 'h-12'}`}
-              placeholder={listening ? 'Listening…' : compact ? P.placeholderShort : P.placeholder}
+              placeholder={listening ? (lv.state === 'ready' ? 'Listening on your device…' : 'Listening…') : compact ? P.placeholderShort : P.placeholder}
               maxLength={500}
               enterKeyHint='send'
               onKeyDown={(e) => {
@@ -808,6 +910,20 @@ export const UI = ({ hidden }) => {
           )}
         </div>
       </div>
+      {lv.open && (
+        <VoiceSetup
+          state={lv.state === 'off' ? 'asking' : lv.state}
+          lang={lv.lang}
+          setLang={(lang) => setLv((x) => (x.state === 'loading' ? x : { ...x, lang, state: voiceReady() === lang ? 'ready' : 'asking', error: '' }))}
+          cached={lv.cached}
+          progress={lv.progress}
+          error={lv.error}
+          hasBrowserVoice={!!Recognition}
+          onYes={() => turnOnLocal(lv.lang, false)}
+          onNo={() => setLv((x) => ({ ...x, open: false, ...(x.state === 'asking' ? (voiceReady() ? { state: 'ready', lang: voiceReady() } : { state: 'off' }) : {}) }))}
+          onRemove={removeLocal}
+        />
+      )}
     </>
   )
 }

@@ -18,6 +18,12 @@
   [headers.values]
     Cache-Control = "public, max-age=604800"
 
+# the on-device speech engine: small files that only change with a new engine version
+[[headers]]
+  for = "/asr/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

@@ -6,13 +6,15 @@
 - **Answers:** `Frontend/netlify/functions/ask.mjs` (`/api/ask`) asks my portfolio's chat (`/api/chat` on harshanalf.netlify.app), which answers only from the portfolio's own content (RAG). It asks in *voice mode*, so replies come back short and in the first person.
 - **Voice + lip sync:** the browser's built-in speech (Web Speech API) speaks the reply; `src/lib/speech.js` turns the text into mouth shapes (visemes) in time with the voice. No ffmpeg, Rhubarb, ElevenLabs or Google keys needed.
 - **Mood:** the function picks a facial expression and animation from the reply.
+- **Voice input:** the mic uses the browser's own speech recognition where there is one. A visitor can also turn on voice input that runs on their device (`src/lib/localVoice.js`, [TinyASR](https://github.com/dkaraush/tinyasr) in WebAssembly): it asks first, downloads a 33 to 39 MB speech model once, then works in any browser and sends no audio anywhere. English, with Sinhala and Tamil as beta.
+- **Two places:** the studio, where you talk to the assistant, and [my room](docs/ROOM.md): working computers, books to read, a look inside the PC, a whiteboard and a guided tour.
 
 ### Deploy
 1. Netlify → Add new site → import this repo (settings come from `netlify.toml`).
 2. Optional env vars: `RAG_URL` (default `https://harshanalf.netlify.app`), `CHAT_PARTNER_TOKEN` (same value on the portfolio site, so its rate limit counts each visitor separately).
 
 ### Docs
-- [Roadmap](docs/ROADMAP.md) · [What we learned](docs/LEARNINGS.md) · [Research notes](docs/research/)
+- [The room](docs/ROOM.md) · [Roadmap](docs/ROADMAP.md) · [What we learned](docs/LEARNINGS.md) · [Research notes](docs/research/)
 
 ### Local
 `cd Frontend && npx netlify dev` (runs the site and `/api/ask` together).

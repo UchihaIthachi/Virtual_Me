@@ -2,6 +2,29 @@
 
 A running log of decisions, gotchas and numbers, so future work (and future assistants) don't relearn them. Newest first. Add to it whenever something surprises you.
 
+## 2027-01-01 (Voice input on the device: TinyASR)
+
+- **What it is.** Telegram's TinyASR (Apache 2.0) compiled to WebAssembly, run in a worker (`src/lib/localVoice.js`, `localVoice.worker.js`). The engine (0.9 MB) and the pause detector (1.9 MB) are in `public/asr/`; the language packs (33 to 39 MB) come from the model's Hugging Face page and are kept in the Cache API (`vm-voice-10`).
+- **Ask first.** Nothing downloads until the visitor says yes in the card (`VoiceSetup.jsx`). The yes is remembered (`vm-local-voice`); on the next visit the first mic tap brings the model back from the cache. "Turn off and delete" removes both.
+- **When it is used.** Mic tap: on-device if turned on, else the browser's own recognition, else (Firefox and others) the card. So nobody pays the download without choosing it.
+- **One thread only.** The threaded build needs cross-origin isolation headers, and those would break the room's Browser app (an iframe of the portfolio). One thread ran at 0.6 to 0.9 of real time on a slow test machine, about 90 MB of memory with a model loaded.
+- **Ending the turn.** The library reports an end-of-turn score; above 0.5 we send. On flat, robotic test audio the score stayed under 0.5, so there is also a plain rule: 1.3 s with no new words sends the question. 8 s of nothing gives up.
+- **One language per session.** Changing language means another pack, so only one is loaded at a time.
+- **Not proven.** Tested with synthetic English speech only. Sinhala and Tamil load and start, but synthetic voices for them came out as nonsense and the project publishes no accuracy number for Sinhala: they are marked beta. Context biasing (`tinyasr_session_set_context`) made no difference in tests, so it is not used. The Hugging Face download could not be reached from the test machine; the same files were served locally.
+- **Testing.** `tests/voiceText.test.mjs` covers turning events into text. For a browser test, Chrome's `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=file.wav%noloop` feeds a recording in as the microphone, and `window.__VM_ASSETS = { asrModels: '/local/' }` points the packs at local copies.
+
+## 2027-01-01 (The room: computers, books, tour; see ROOM.md)
+
+- **A box with a different material on each side is six draw calls.** Seven books built from such boxes cost more than the whole room (about 140 of 251 calls). One plain material for the boards plus a flat plane for each picture, and a single block per book while nobody is at the shelf: 251 to about 132 calls.
+- **Look at triangles per mesh before blaming the scene.** Two bed sheets and a mattress were over 60% of the "low poly" room. Simplifying only meshes above 30,000 triangles (meshoptimizer, error 0.002) took 178,000 to 82,000 with no visible change; low-poly parts must be left alone.
+- **Camera-controls counts the azimuth from 0 to 2π after `normalizeRotations()`.** Our limits were written around a negative angle from `atan2`, a full turn away, so the first drag (or any `rotate()`) threw the view about 26 degrees to the nearest limit. Limits must be in the same range as the camera's own angle. Found only because a new idle sway called `rotate()`.
+- **A page laid on 3D glass beats a texture for anything to read or click.** The desktop is ordinary DOM with a CSS `matrix3d` computed from the monitor's projected corners each frame, snapped to whole pixels at rest. Text is sharp, links and the keyboard work, and it is accessible.
+- **Do not show two versions of one thing.** The monitors showed a fake terminal until clicked, then the real desktop. Painting the real desktop's look on the idle canvas, at the pixel size the real one will have, makes the change invisible.
+- **A software renderer tells you nothing about frame rate.** All time went into emulating the GPU; JavaScript was negligible. Draw calls and triangles can be measured there, smoothness cannot.
+- **Test scripts that click by button text break when labels change.** Prefer roles and stable names.
+- **The link preview (`og.jpg`) should be the 3D picture alone.** Sites show the title and description as text beside it anyway.
+- **Text for search engines belongs under the loading cover, not `display: none`,** and with JavaScript off it should become the page (a `noscript` style removes the cover).
+
 ## 2026-12-05 (Avatar plan, Phase 7 prepared: model decision)
 
 - Guide: [avatar/MODEL-DECISION.md](avatar/MODEL-DECISION.md). The decision waits for your photos and ratings; nothing was replaced.
